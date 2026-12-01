@@ -2377,7 +2377,7 @@ const lqTest = (k,l)=>k==='segnalati'?l.stato==='segnalato':k==='oggi'?l.data===
 function lavCard(l){ const d=lavDiff(l), late=lavScaduto(l), cs=ordinaCodici(lavCodes(l)), mv=lavMov(l);
   return `<button class="lcard" data-lid="${l.id}"><div class="spread" style="width:100%;gap:6px"><span class="row" style="gap:6px">${l.priorita==='alta'?'<span class="chip scad">Alta</span>':l.priorita==='bassa'?'<span class="chip">Bassa</span>':''}<b>${esc(lavTitolo(l))}</b></span><span class="chip ${LSTCLS[l.stato]}">${LSTATI[l.stato]}</span></div>
     ${l.segnalazione?`<div class="small"><span class="chip segn">Segnalato da ${esc(l.segnalazione.da||'')}</span> <span class="muted">${fd((l.segnalazione.il||l.creatoIl||'').slice(0,10))}${l.segnalazione.giaFatto?' · dice di averlo già fatto':''}</span></div>`:''}<div class="small muted">${esc(l.num||'')} · ${esc(l.tipo)} · ${l.data?fd(l.data)+(l.ora?' '+esc(l.ora):''):'senza data'} · ${assTutti(l).length?'👤 '+esc(assLab(l)):'<i>non assegnato</i>'}</div>
-    ${cs.length?`<div class="small">${esc(elencoV(cs))}${lavVini(l).length?' <span class="muted">· '+lavVini(l).map(v=>esc(vName(v))).join(', ')+'</span>':''}</div>`:''}
+    ${l.inv?`<div class="small">${esc(invLocTxt(l))} · ${cs.length} contenitor${cs.length===1?'e':'i'}${l.inv.solo?' da rimisurare':''}${l.invPr&&Object.keys(l.invPr).length&&!['convalidato','annullato'].includes(l.stato)?(n=>` · <b>${n} controllat${n===1?'o':'i'}</b>`)(Object.keys(l.invPr).filter(c=>cs.includes(c)).length):''}</div>`:cs.length?`<div class="small">${esc(elencoV(cs))}${lavVini(l).length?' <span class="muted">· '+lavVini(l).map(v=>esc(vName(v))).join(', ')+'</span>':''}</div>`:''}
     <div class="row small" style="gap:6px">${mv.length?`<span class="chip">${l.arr?`${(l.arr.partite||[]).length} partit${(l.arr.partite||[]).length===1?'a':'e'} · ${mv.length} vasch${mv.length===1?'a':'e'}`:`${mv.length} moviment${mv.length===1?'o':'i'}`}</span>`:''}${(l.prodotti||[]).length?`<span class="chip">${l.prodotti.length} prodott${l.prodotti.length===1?'o':'i'}</span>`:''}${d?'<span class="chip warn">Da verificare</span>':''}${late?'<span class="chip scad">Data superata</span>':''}${l.esec&&l.stato==='eseguito'?`<span class="small muted">fatto${l.esec.da?' da '+esc(l.esec.da):''}${l.esec.comePrevisto===false?' · con differenze':''}</span>`:''}</div></button>`; }
 function viewLavori(app){
   UI.lv=UI.lv||{vista:'elenco',giorno:today(),f:{}}; const V=UI.lv, F=V.f;
@@ -3016,7 +3016,7 @@ function opInventario(app,l,op,head,bindHead){
     ${l.istruzioni?`<p class="small" style="margin:6px 0">${esc(l.istruzioni)}</p>`:''}
     <p class="small muted" style="margin:6px 0">Tocca ogni contenitore: confermi il teorico o scrivi la misura. <span class="inv-leg"><i class="ok"></i> giusto <i class="diff"></i> diverso</span></p>
     ${tabs}${mappa}
-    <details class="inv-el" ${fuori.length?'open':''}><summary class="small">Elenco dei contenitori (${cs.length})</summary><div class="inv-chips">${cs.map(c=>{ const x=P[c]; return `<button type="button" class="chip${x?(x.ok?' ok':' scad'):''}" data-ic="${esc(c)}">${esc(vlabS(c))}${x&&!x.ok?' · '+nf(x.L/100,2):''}</button>`; }).join('')}</div></details>
+    <details class="inv-el" ${fuori.length?'open':''}><summary class="small">Elenco dei contenitori (${cs.length})</summary><div class="inv-chips">${cs.map(c=>{ const x=P[c]; return `<button type="button" class="chip${x?(x.ok?' ok':' scad'):''}" data-ic="${esc(c)}">${esc(vlabS(c))}${x&&!x.ok?' · '+nf(x.L/100,2):''}${x&&x.nota?' ✎':''}</button>`; }).join('')}</div></details>
     <div class="row" style="gap:8px;margin-top:14px"><button type="button" class="btn pri" id="inv-fatto">Fatto</button><button type="button" class="btn" id="inv-non">Non fatto</button></div></div>`;
   bindHead(); $('#op-back',app).onclick=()=>{ UI.opSel=null; viewOperatore(app); };
   mapZoomBind(app,'inv-'+dep);
@@ -3040,16 +3040,17 @@ function invScheda(l,c,poi){ const P=l.invPr=l.invPr||{}, x=P[c], r=invRif(l)[c]
   modal(Vnome(c),`<p style="margin:0 0 4px">${r.vino?tipoDot(r.vino)+' '+esc(vName(r.vino)):'<span class="muted">vuota</span>'}</p>
     <p style="font-size:1.25rem;margin:4px 0 12px">Teorico <b>${T?nf(T/100,2)+' hL':'vuota (0 hL)'}</b></p>
     ${x?`<div class="box small ${x.ok?'ok':'warn'}" style="margin-bottom:10px">Già segnata: ${x.ok?'giusta':'misura '+nf(x.L/100,2)+' hL'}. Puoi cambiarla.</div>`:''}
+    <label class="f wide" style="margin:0 0 12px">Segnalazione <span class="muted small">(facoltativa, scrivila prima di confermare: es. cartello sbagliato, perdita…)</span><textarea id="is-nt" style="min-height:40px">${esc(x&&x.nota||'')}</textarea></label>
     <button type="button" class="btn pri" id="is-ok" style="width:100%;justify-content:center;padding:14px">✓ È giusto${T?' ('+nf(T/100,2)+' hL)':' (vuota)'}</button>
     <div style="margin:16px 0 6px" class="muted small">oppure misura diversa</div>
     <div class="row" style="gap:8px;align-items:flex-end"><label class="f" style="flex:1">Misura in hL<input id="is-L" inputmode="decimal" value="${x&&!x.ok?nfIn(x.L/100,2):''}" placeholder="es. ${nf(T/100||10,2)}"></label><button type="button" class="btn" id="is-m">Salva misura</button></div>
     <div id="is-msg" class="err"></div>
     <div class="foot">${x?'<button type="button" class="btn ghost" id="is-x" style="margin-right:auto">Togli la segnatura</button>':''}<button class="btn" data-close>Chiudi</button></div>`,(b,close)=>{
-    const segna=v=>{ P[c]={...v,T,il:new Date().toISOString()}; l.invPr=P; close(); save(); poi(); };
+    const segna=v=>{ const nt=$('#is-nt',b).value.trim().slice(0,300); P[c]={...v,T,il:new Date().toISOString(),...(nt?{nota:nt}:{})}; l.invPr=P; close(); save(); poi(); };
     $('#is-ok',b).onclick=()=>segna({ok:true});
     { const xx=$('#is-x',b); if(xx) xx.onclick=()=>{ delete P[c]; close(); save(); poi(); }; }
     const m=()=>{ const t=$('#is-L',b).value.trim(); const L=toL(t,'hL'); if(!t||L==null||L<0){ $('#is-msg',b).textContent='Scrivi la misura in hL (es. 12,40).'; return; }
-      if(Math.abs(L-T)<INV_TOL){ modal('Stesso valore del teorico',`<p>Hai scritto <b>${nf(L/100,2)} hL</b>, lo stesso valore del teorico. Confermi che è giusto?</p><div class="foot"><button class="btn" data-close>Correggo</button><button class="btn pri" id="iq-ok">Sì, è giusto</button></div>`,(b2,c2)=>{ $('#iq-ok',b2).onclick=()=>{ c2(); segna({ok:true}); }; }); return; }
+      if(Math.abs(L-T)<INV_TOL){ const nt=$('#is-nt',b).value; modal('Stesso valore del teorico',`<p>Hai scritto <b>${nf(L/100,2)} hL</b>, lo stesso valore del teorico. Confermi che è giusto?</p><div class="foot"><button class="btn" data-close>Correggo</button><button class="btn pri" id="iq-ok">Sì, è giusto</button></div>`,(b2,c2)=>{ $('#iq-ok',b2).onclick=()=>{ c2(); $('#is-nt',b).value=nt; segna({ok:true}); }; }); return; }
       segna({L}); };
     $('#is-m',b).onclick=m; $('#is-L',b).onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); m(); } };
   }); }
@@ -3065,22 +3066,23 @@ function viewInvLav(app,id){ const l=lavori().find(x=>x.id===id); if(!l||!l.inv)
   UI.invMap={codes:new Set(R0.map(r=>r.c)),stato:Object.fromEntries(R0.map(r=>[r.c,r.stato==='manca'?'':r.stato])),vino:Object.fromEntries(R0.map(r=>[r.c,r.vid||(invRif(l)[r.c]||{}).vino||null]))};
   const locs=invLocs(l); UI.invDep=UI.invDep||{}; if(!locs.includes(UI.invDep[l.id])) UI.invDep[l.id]=locs[0]; const dep=UI.invDep[l.id];
   let mappa; try{ mappa=invTabsHTML(locs,dep,R0.map(r=>r.c),c=>(R0.find(r=>r.c===c)||{}).stato!=='manca')+invMapHTML(dep); } finally{ UI.invMap=null; }
-  const tot=df.reduce((a,r)=>a+r.diff,0);
+  const tot=df.reduce((a,r)=>a+r.diff,0), locsN=locs.length;
   const decTxt={acc:'Accettata',sca:'Scartata',rim:'Da rimisurare'};
   app.innerHTML=`<div class="row"><a href="#lavori" class="small">← Lavori</a></div>
    <div class="panel"><div class="spread"><div><h2 style="margin:0">${esc(lavTitolo(l))}</h2><div class="muted small">${l.num||''} · ${LSTATI[l.stato]||l.stato}${l.esec&&l.esec.da?' · fatto da '+esc(l.esec.da)+(l.esec.il?' il '+fd(l.esec.il.slice(0,10)):''):''}</div></div>
      <div class="row" style="gap:6px"><button class="btn" id="iv-xls">Scarica Excel</button><button class="btn" id="iv-pdf">Verbale PDF</button></div></div>
      ${inCorso?`<div class="box small" style="margin-top:8px">Inventario in corso: l'operatore non l'ha ancora segnato fatto. Vedi quello che ha già controllato.</div>`:''}
      <p style="margin:10px 0 4px"><b>${ok.length+df.length} contenitor${ok.length+df.length===1?'e controllato':'i controllati'}</b> · ${ok.length} giust${ok.length===1?'o':'i'} · ${df.length} divers${df.length===1?'o':'i'}${mn.length?` · <span class="err" style="display:inline">${mn.length} non controllati</span>`:''}${df.length?` · differenza totale <b>${tot>0?'+':''}${nf(tot/100,2)} hL</b>`:''}</p>
-     ${l.esec&&l.esec.note?`<p class="small">Nota: ${esc(l.esec.note)}</p>`:''}
+     ${l.esec&&l.esec.note?`<p class="small">Nota: ${esc(l.esec.note)}</p>`:''}${R0.some(r=>r.x&&r.x.nota)?`<p class="small"><b>✎ ${R0.filter(r=>r.x&&r.x.nota).length} segnalazion${R0.filter(r=>r.x&&r.x.nota).length===1?'e':'i'} sulle vasche</b>: le trovi sotto le differenze.</p>`:''}
      <span class="inv-leg small"><i class="ok"></i> giusto <i class="diff"></i> diverso · colore del vino = non controllato</span>
      ${mappa}</div>
    <div class="panel"><div class="spread"><h3 style="margin:0">Differenze <span class="muted small" style="font-weight:400">· ${df.length}</span></h3>${df.length&&!chiuso?'<button class="btn sm" id="iv-all">Accetta tutte</button>':''}</div>
      ${df.length?`<div class="tbl-wrap"><table class="mis-tbl"><thead><tr><th>Contenitore</th><th>Vino</th><th class="r">Teorico</th><th class="r">Misurato</th><th class="r">Differenza</th><th></th></tr></thead><tbody>
-     ${df.map(r=>{ const vuota=!r.vid&&r.mis>0; const dec=D[r.c]; return `<tr><td class="mt-v"><b>${esc(vlab(r.c))}</b>${r.mosso?'<div class="small warn-t">mossa dopo la programmazione: confronto con il teorico del '+fd(r.d)+'</div>':''}</td><td class="mt-n">${r.vid?tipoDot(r.vid)+' '+esc(vName(r.vid)):'<span class="muted">vuota</span>'}</td>
+     ${df.map(r=>{ const vuota=!r.vid&&r.mis>0; const dec=D[r.c]; return `<tr><td class="mt-v"><b>${esc(vlab(r.c))}</b>${r.x&&r.x.nota?`<div class="small">✎ ${esc(r.x.nota)}</div>`:''}${r.mosso?'<div class="small warn-t">mossa dopo la programmazione: confronto con il teorico del '+fd(r.d)+'</div>':''}</td><td class="mt-n">${r.vid?tipoDot(r.vid)+' '+esc(vName(r.vid)):'<span class="muted">vuota</span>'}</td>
        <td class="r" data-l="Teorico">${nf(r.teo/100,2)} hL</td><td class="r" data-l="Misurato">${nf(r.mis/100,2)} hL</td><td class="r" data-l="Differenza"><b>${r.diff>0?'+':''}${nf(r.diff/100,2)} hL</b>${r.teo?` <span class="muted small">(${r.diff>0?'+':''}${nf(r.diff/r.teo*100,1)}%)</span>`:''}</td>
        <td class="mt-b">${chiuso?'':`<div class="row" style="gap:4px;justify-content:flex-end;flex-wrap:wrap">${vuota?'<span class="small muted">vasca vuota: per il vino usa «Entrata vino»</span>':`<button class="btn sm${dec==='acc'?' pri':''}" data-ivd="acc" data-c="${esc(r.c)}">Accetta</button>`}<button class="btn sm${dec==='sca'?' pri':''}" data-ivd="sca" data-c="${esc(r.c)}">Scarta</button><button class="btn sm${dec==='rim'?' pri':''}" data-ivd="rim" data-c="${esc(r.c)}">Fai rimisurare</button></div>${dec?`<div class="small muted" style="text-align:right">${decTxt[dec]}</div>`:''}`}</td></tr>`; }).join('')}</tbody></table></div>
      <p class="hint">Accetta: il volume diventa quello misurato. Scarta: resta il teorico (misura sbagliata). Fai rimisurare: alla convalida crea un nuovo inventario solo per quei contenitori. Quelle senza scelta finiscono tra le «Differenze aperte» dell'Inventario.</p>`:'<p class="muted small">Nessuna differenza.</p>'}
+     ${(nts=>nts.length?`<div class="box" style="margin-top:12px"><b>Segnalazioni dell'operatore (${nts.length})</b><ul style="margin:6px 0 0;padding-left:18px">${nts.map(r=>`<li><b>${esc(Vnome(r.c))}</b>${locsN>1?' <span class="muted small">'+esc(locNome(VMAP[r.c].dep))+'</span>':''} — ${esc(r.x.nota)} <span class="muted small">(${r.stato==='ok'?'giusta':'misura diversa'})</span></li>`).join('')}</ul></div>`:'')(R0.filter(r=>r.x&&r.x.nota))}
      ${mn.length?`<p class="small" style="margin-top:10px"><b>Non controllati:</b> ${esc(elencoV(mn.map(r=>r.c)))}</p>`:''}
      ${chiuso?'':`<div class="foot" style="margin-top:12px">${inCorso?'':`<button class="btn pri" id="iv-cv">Convalida inventario</button>`}</div>`}</div>`;
   mapZoomBind(app,'inv-'+dep); $$('[data-invdep]',app).forEach(x=>x.onclick=()=>{ UI.invDep[l.id]=x.dataset.invdep; viewInvLav(app,id); });
@@ -3108,7 +3110,7 @@ async function invPDF(l,R0){ let J; try{ J=await loadJsPDF(); }catch(e){ return 
   const ok=R0.filter(r=>r.stato==='ok').length, df=R0.filter(r=>r.stato==='diff'), mn=R0.filter(r=>r.stato==='manca').length, tot=df.reduce((a,r)=>a+r.diff,0);
   doc.text(T(`${R0.length} contenitori · ${ok} giust${ok===1?'o':'i'} · ${df.length} divers${df.length===1?'o':'i'}${mn?' · '+mn+' non controllati':''}${df.length?' · differenza totale '+(tot>0?'+':'')+nf(tot/100,2)+' hL':''}`),M,y); y+=4;
   const pl=invLocs(l).length>1;
-  doc.autoTable({startY:y,head:[[...(pl?['Locale']:[]),'Contenitore','Vino','Teorico hL','Misurato hL','Differenza hL','Esito'].map(T)],body:R0.map(r=>[...(pl?[locNome(VMAP[r.c].dep)]:[]),Vnome(r.c),r.stato==='manca'?'':(r.vid?vName(r.vid):'vuota'),r.stato==='manca'?'':nf(r.teo/100,2),r.stato==='manca'?'':nf(r.mis/100,2),r.stato==='diff'?(r.diff>0?'+':'')+nf(r.diff/100,2):'',r.stato==='ok'?'giusto':r.stato==='diff'?'diverso':'non controllato'].map(T)),
+  doc.autoTable({startY:y,head:[[...(pl?['Locale']:[]),'Contenitore','Vino','Teorico hL','Misurato hL','Differenza hL','Esito','Segnalazione'].map(T)],body:R0.map(r=>[...(pl?[locNome(VMAP[r.c].dep)]:[]),Vnome(r.c),r.stato==='manca'?'':(r.vid?vName(r.vid):'vuota'),r.stato==='manca'?'':nf(r.teo/100,2),r.stato==='manca'?'':nf(r.mis/100,2),r.stato==='diff'?(r.diff>0?'+':'')+nf(r.diff/100,2):'',r.stato==='ok'?'giusto':r.stato==='diff'?'diverso':'non controllato',r.x&&r.x.nota||''].map(T)),
     margin:{left:M,right:M},styles:{fontSize:8.5,cellPadding:1.5},headStyles:{fillColor:[120,25,45],textColor:255,fontStyle:'bold'},columnStyles:Object.fromEntries([2,3,4].map(i=>[i+(pl?1:0),{halign:'right'}])),theme:'grid',
     didParseCell:d=>{ if(d.section==='body'&&R0[d.row.index].stato==='diff') d.cell.styles.fillColor=[252,228,228]; }});
   y=doc.lastAutoTable.finalY+8; if(l.esec&&l.esec.note){ doc.setFontSize(9); doc.text(doc.splitTextToSize(T('Note: '+l.esec.note),W-2*M),M,y); y+=8; }
@@ -5018,8 +5020,8 @@ function pdfAnteprima(doc,titolo,nome){ const url=URL.createObjectURL(doc.output
     <div class="foot"><button class="btn" data-close>Chiudi</button><button class="btn pri" id="pa-dl">Scarica PDF</button></div>`,(b)=>{ $('#pa-dl',b).onclick=()=>scaricaBlob(doc.output('blob'),nome); }); }
 /* inventario (lavoro): stesse righe del verbale */
 function invXLSX(l){ const R0=invRisultati(l), pl=invLocs(l).length>1;
-  const cols=[...(pl?[{h:'Locale',w:20}]:[]),{h:'Contenitore',w:12},{h:'Vino',w:32},{h:'Categoria',w:14},{h:'Denominazione',w:26},{h:'Varietà',w:16},{h:'Teorico hL',w:12},{h:'Misurato hL',w:12},{h:'Differenza hL',w:13},{h:'Esito',w:16},{h:'Data misura',w:12}];
-  const righe=R0.map(r=>[...(pl?[locNome(VMAP[r.c].dep)]:[]),vlabS(r.c),r.stato==='manca'?'':(r.vid?vName(r.vid):'vuota'),...vinoCDV(r.stato==='manca'?null:r.vid),r.stato==='manca'?'':+(r.teo/100).toFixed(2),r.stato==='manca'?'':+(r.mis/100).toFixed(2),r.stato==='diff'?+(r.diff/100).toFixed(2):'',r.stato==='ok'?'giusto':r.stato==='diff'?'diverso':'non controllato',r.d?fd(r.d):'']);
+  const cols=[...(pl?[{h:'Locale',w:20}]:[]),{h:'Contenitore',w:12},{h:'Vino',w:32},{h:'Categoria',w:14},{h:'Denominazione',w:26},{h:'Varietà',w:16},{h:'Teorico hL',w:12},{h:'Misurato hL',w:12},{h:'Differenza hL',w:13},{h:'Esito',w:16},{h:'Data misura',w:12},{h:'Segnalazione',w:40}];
+  const righe=R0.map(r=>[...(pl?[locNome(VMAP[r.c].dep)]:[]),vlabS(r.c),r.stato==='manca'?'':(r.vid?vName(r.vid):'vuota'),...vinoCDV(r.stato==='manca'?null:r.vid),r.stato==='manca'?'':+(r.teo/100).toFixed(2),r.stato==='manca'?'':+(r.mis/100).toFixed(2),r.stato==='diff'?+(r.diff/100).toFixed(2):'',r.stato==='ok'?'giusto':r.stato==='diff'?'diverso':'non controllato',r.d?fd(r.d):'',r.x&&r.x.nota||'']);
   const tit=`${azNome()} · ${lavTitolo(l)} · ${l.num||''}${l.esec&&l.esec.il?' · fatto il '+fd(l.esec.il.slice(0,10)):''}${l.esec&&l.esec.da?' da '+l.esec.da:''}`;
   scaricaBlob(xlsxBlob([{nome:'Inventario',titolo:tit,cols,righe}]),nomeFile('Inventario '+invLocTxt(l)+' '+((l.esec&&l.esec.il)||today()).slice(0,10))+'.xlsx'); }
 let _jspdf=null;
