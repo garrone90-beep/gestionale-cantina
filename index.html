@@ -607,6 +607,7 @@ table.an{width:auto;min-width:0}.tbl-wrap:has(>table.an){width:fit-content;max-w
 .inv-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.inv-chips .chip{cursor:pointer;font:inherit;font-size:13px}.inv-chips .chip.ok{background:var(--inv-ok)}.inv-chips .chip.scad{background:var(--inv-diff);color:var(--ink)}
 .inv-el{margin-top:10px}.inv-ban{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 14px;margin:0 0 10px;border-radius:10px;background:#E6F0F8;border:2px solid var(--c2);border-left-width:8px;color:var(--ink);text-decoration:none;font-size:.98rem;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.08)}.inv-ban:hover{filter:brightness(.97)}.inv-ban .inv-ic{flex:0 0 auto;width:20px;height:20px;margin-right:8px;vertical-align:-4px}.inv-ban.warn{background:#FFF3C4;border-color:#C9A227}.inv-ban.scad{background:#FBE0E0;border-color:#B3261E}.inv-ban-go{white-space:nowrap;font-weight:600;color:var(--accent)}.inv-map svg.map{max-height:62vh}.warn-t{color:var(--warn)}
 .doc-l{white-space:nowrap;font-size:.88rem}
+.imb-bar .imb-s{flex:0 1 200px}.imb-exp{margin:6px 0 8px;align-items:center}table.imb-tbl th.ck,table.imb-tbl td.ck{width:32px;text-align:center}table.imb-tbl tr.sel td{background:var(--surface-2)}
 .rg-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}.rg-bar .rg-q{flex:1 1 260px}.rg-bar .rg-d{flex:0 1 160px}
 .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}.vp-loc{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.vp-loc .chip{cursor:pointer;font:inherit;font-size:13px}.vp-loc .chip.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}.vp-q{max-width:320px;margin-bottom:4px}
 .vp-g{padding:6px 0;border-top:1px solid var(--line)}.vp-gh{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.9rem}
@@ -4641,21 +4642,69 @@ function provShort(G){ return Object.entries(G.compo).filter(([,f])=>f>1e-9).sor
   if(k.startsWith('own:')){ const ot=origTxt(R.nodes[k.slice(4)]); return `${esc(vName(G.root.vino))}${ot?' · '+esc(ot):''} ${nf(f*100,0)}%`; }
   const bd=G.bounds[k]; return `${esc(vName(bd.p.vino))} ${nf(f*100,1)}%`; }).join('<br>'); }
 function viewImb(app){
-  const q=(UI.qLotto||'').toLowerCase();
-  const list=attivi(S.eventi).filter(e=>e.tipo==='imbottigliamento'&&!e.tiraggio).sort((a,b)=>before(a,b)?1:-1)
-    .filter(e=>!q||[e.lotto,vName(R.imb[e.id]?.vino),e.vasca].join(' ').toLowerCase().includes(q));
-  const totL=list.reduce((a,e)=>a+e.L,0); const totBy={}; list.forEach(e=>{ if(e.formato){ const k=fmtTxt(e); totBy[k]=(totBy[k]||0)+bott(e);} });
-  app.innerHTML=`<div class="spread"><h2>Imbottigliamenti</h2><div class="row"><input id="ql" placeholder="Cerca lotto, vino, vasca" value="${esc(UI.qLotto||'')}" style="width:220px"><button class="btn pri" id="ni">Nuovo imbottigliamento</button></div></div>
+  const F=UI.imbF=UI.imbF||{q:UI.qLotto||'',dal:'',al:'',vino:'',fmt:''}; const SEL=UI.imbSel=UI.imbSel||new Set();
+  const tutti=attivi(S.eventi).filter(e=>e.tipo==='imbottigliamento'&&!e.tiraggio).sort((a,b)=>before(a,b)?1:-1);
+  const vinoDi=e=>(R.imb[e.id]||{}).vino||e.vino||'', fmtDi=e=>e.formato?fmtTxt(e).charAt(0).toUpperCase()+fmtTxt(e).slice(1):'';
+  const vini=[...new Set(tutti.map(vinoDi).filter(Boolean))].sort((a,b)=>vName(a).localeCompare(vName(b),'it'));
+  const fmts=[...new Set(tutti.map(fmtDi).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'it'));
+  const filtra=()=>{ const ws=F.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return tutti.filter(e=>(!F.dal||e.data>=F.dal)&&(!F.al||e.data<=F.al)&&(!F.vino||vinoDi(e)===F.vino)&&(!F.fmt||fmtDi(e)===F.fmt)&&
+      (!ws.length||ws.every(w=>[e.lotto,vName(vinoDi(e)),vlab(e.vasca),vlabS(e.vasca),fmtDi(e)].join(' ').toLowerCase().includes(w)))); };
+  const nF=[F.q.trim(),F.dal,F.al,F.vino,F.fmt].filter(Boolean).length;
+  app.innerHTML=`<div class="spread"><h2>Imbottigliamenti</h2><button class="btn pri" id="ni">Nuovo imbottigliamento</button></div>
   <div class="panel"><p class="hint">Registro dei lotti con la provenienza del vino al momento dell'imbottigliamento. Tocca un lotto per vederne la genealogia.</p>
-   <div class="tbl-wrap"><table><thead><tr><th>Data</th><th>Lotto</th><th>Vino</th><th>Vasca</th><th class="r">Quantità</th><th>Formato</th><th class="r">Pezzi</th><th>Provenienza</th></tr></thead><tbody>
-   ${list.map(e=>{const lp=lottoProv(e); const fut=e.data>today(); return `<tr><td>${fd(e.data)}${fut?' <span class="chip prog">Programmata</span>':''}</td><td><a href="#lotto-${e.id}"><b>${esc(e.lotto||'—')}</b></a></td><td>${lp?tipoDot(lp.info.vino)+' '+esc(vName(lp.info.vino)):'—'}</td><td>${esc(vlab(e.vasca))}</td><td class="r">${hL(e.L)}</td><td>${e.formato?fmtTxt(e).charAt(0).toUpperCase()+fmtTxt(e).slice(1):'—'}</td><td class="r">${e.formato?nf(bott(e),0)+(e.bottiglieManuali?'':' <span class="muted">calc.</span>'):'—'}</td><td class="small">${lp?provShort(lp.G):'<span class="muted">—</span>'}</td></tr>`}).join('')||'<tr><td colspan="8" class="empty">Nessun imbottigliamento registrato.</td></tr>'}
-   </tbody>${list.length?`<tfoot><tr><td colspan="4"><b>Totale</b></td><td class="r"><b>${hL(totL)}</b></td><td colspan="3" class="small">${Object.entries(totBy).map(([k,n])=>`${esc(k)}: <b>${nf(n,0)}</b>`).join(' · ')}</td></tr></tfoot>`:''}</table></div></div>
-  ${spuPanel()}
-  <div class="panel"><h3>Esporta (CSV)</h3><p class="hint">Copia e incolla in Excel. Punto e virgola, decimali con la virgola, nessun separatore delle migliaia; «Contenitore» è il codice a video, «ID contenitore» l'identificativo interno.</p><textarea id="csvi" readonly style="min-height:100px;font-family:ui-monospace,monospace;font-size:.8rem">${esc([csvRow(['Data','Lotto','Vino','Annata','Locale','Contenitore','Litri','Confezione','Formato L','Pezzi','Pezzi indicati','ID contenitore'])].concat(list.map(e=>{const w=vino(R.imb[e.id]?.vino)||{}; const v=VMAP[e.vasca]; return csvRow([fd(e.data),e.lotto,w.nome||'',w.annata??'',locNome(locAt(e.vasca,e.data)),v?v.label:e.vasca,nfIn(e.L,1),e.formato?confTipo(e):'',e.formato?nfIn(e.formato,3):'',bott(e),e.bottiglieManuali?'sì':'no',e.vasca]);})).join('\n'))}</textarea><div class="actions"><button class="btn sm" id="cpi">Copia</button></div></div>`;
-  let t; $('#ql',app).oninput=e=>{clearTimeout(t); t=setTimeout(()=>{UI.qLotto=e.target.value; viewImb(app); const i=$('#ql',app); i.focus(); i.setSelectionRange(i.value.length,i.value.length);},300);};
+   <div class="rg-bar imb-bar"><label class="f rg-q">Cerca<input type="search" id="ib-q" value="${esc(F.q)}" placeholder="lotto, vino, vasca…" autocomplete="off"></label>
+     <label class="f rg-d">Dal<input type="date" id="ib-dal" data-free value="${esc(F.dal)}"></label><label class="f rg-d">Al<input type="date" id="ib-al" data-free value="${esc(F.al)}"></label>
+     <label class="f imb-s">Vino<select id="ib-v"><option value="">tutti</option>${vini.map(v=>`<option value="${esc(v)}" ${F.vino===v?'selected':''}>${esc(vName(v))}</option>`).join('')}</select></label>
+     <label class="f imb-s">Formato<select id="ib-f"><option value="">tutti</option>${fmts.map(f=>`<option ${F.fmt===f?'selected':''}>${esc(f)}</option>`).join('')}</select></label>
+     <button type="button" class="btn sm ghost" id="ib-x" ${nF?'':'hidden'}>Togli i filtri</button></div>
+   <div class="spread imb-exp"><span class="small muted" id="ib-n"></span><span class="row" style="gap:6px"><button class="btn sm" id="ib-xls">Scarica Excel</button><button class="btn sm" id="ib-pdf">PDF</button></span></div>
+   <div class="tbl-wrap" id="ib-t"></div></div>
+  ${spuPanel()}`;
+  const draw=()=>{ const list=filtra(); const vis=new Set(list.map(e=>e.id)); [...SEL].forEach(id=>{ if(!tutti.some(e=>e.id===id)) SEL.delete(id); });
+    const selV=list.filter(e=>SEL.has(e.id)), exp=selV.length?selV:list, totL=list.reduce((a,e)=>a+e.L,0);
+    $('#ib-n',app).innerHTML=`${list.length===tutti.length?list.length+' lott'+(list.length===1?'o':'i'):list.length+' su '+tutti.length+' lotti'} · ${hL(totL)}${selV.length?` · <b>${selV.length} selezionat${selV.length===1?'o':'i'}</b> (${hL(selV.reduce((a,e)=>a+e.L,0))}) · <button type="button" class="lnk" id="ib-sx">deseleziona</button>`:''}`;
+    $('#ib-xls',app).textContent=selV.length?`Scarica Excel (${selV.length})`:'Scarica Excel'; $('#ib-pdf',app).textContent=selV.length?`PDF (${selV.length})`:'PDF';
+    $('#ib-xls',app).disabled=$('#ib-pdf',app).disabled=!exp.length;
+    $('#ib-x',app).hidden=!nF2();
+    const tuttiSel=list.length&&list.every(e=>SEL.has(e.id));
+    $('#ib-t',app).innerHTML=`<table class="imb-tbl"><thead><tr><th class="ck"><input type="checkbox" id="ib-all" ${tuttiSel?'checked':''} aria-label="Seleziona tutti quelli visibili"></th><th>Data</th><th>Lotto</th><th>Vino</th><th>Vasca</th><th class="r">Quantità</th><th>Formato</th><th class="r">Pezzi</th><th>Provenienza</th></tr></thead><tbody>
+     ${list.map(e=>{const lp=lottoProv(e); const fut=e.data>today(); return `<tr class="${SEL.has(e.id)?'sel':''}"><td class="ck"><input type="checkbox" data-isel="${e.id}" ${SEL.has(e.id)?'checked':''} aria-label="Seleziona ${esc(e.lotto||'lotto')}"></td><td>${fd(e.data)}${fut?' <span class="chip prog">Programmata</span>':''}</td><td><a href="#lotto-${e.id}"><b>${esc(e.lotto||'—')}</b></a></td><td>${lp?tipoDot(lp.info.vino)+' '+esc(vName(lp.info.vino)):'—'}</td><td>${esc(vlab(e.vasca))}</td><td class="r">${hL(e.L)}</td><td>${fmtDi(e)||'—'}</td><td class="r">${e.formato?nf(bott(e),0)+(e.bottiglieManuali?'':' <span class="muted">calc.</span>'):'—'}</td><td class="small">${lp?provShort(lp.G):'<span class="muted">—</span>'}</td></tr>`}).join('')||`<tr><td colspan="9" class="empty">${tutti.length?'Nessun imbottigliamento con questi filtri.':'Nessun imbottigliamento registrato.'}</td></tr>`}
+     </tbody>${list.length?`<tfoot><tr><td></td><td colspan="4"><b>Totale</b></td><td class="r"><b>${hL(totL)}</b></td><td colspan="3"></td></tr></tfoot>`:''}</table>`;
+    $$('[data-isel]',app).forEach(c=>c.onchange=()=>{ c.checked?SEL.add(c.dataset.isel):SEL.delete(c.dataset.isel); draw(); });
+    $('#ib-all',app).onchange=e=>{ list.forEach(x=>e.target.checked?SEL.add(x.id):SEL.delete(x.id)); draw(); };
+    { const x=$('#ib-sx',app); if(x) x.onclick=()=>{ SEL.clear(); draw(); }; }
+    $('#ib-xls',app).onclick=()=>imbXLSX(exp,selV.length?'lotti selezionati':filtroImbTxt());
+    $('#ib-pdf',app).onclick=()=>imbPDF(exp,selV.length?'lotti selezionati':filtroImbTxt()); };
+  const nF2=()=>[F.q.trim(),F.dal,F.al,F.vino,F.fmt].filter(Boolean).length;
+  const filtroImbTxt=()=>[F.q.trim()?'«'+F.q.trim()+'»':'',F.dal?'dal '+fd(F.dal):'',F.al?'al '+fd(F.al):'',F.vino?vName(F.vino):'',F.fmt].filter(Boolean).join(' · ');
+  let tm=null; $('#ib-q',app).oninput=e=>{ F.q=e.target.value; UI.qLotto=F.q; clearTimeout(tm); tm=setTimeout(draw,200); };
+  $('#ib-dal',app).onchange=e=>{ F.dal=e.target.value; draw(); }; $('#ib-al',app).onchange=e=>{ F.al=e.target.value; draw(); };
+  $('#ib-v',app).onchange=e=>{ F.vino=e.target.value; draw(); }; $('#ib-f',app).onchange=e=>{ F.fmt=e.target.value; draw(); };
+  $('#ib-x',app).onclick=()=>{ Object.assign(F,{q:'',dal:'',al:'',vino:'',fmt:''}); UI.qLotto=''; viewImb(app); };
   $('#ni',app).onclick=()=>formImbottigliamento({});
-  $('#cpi',app).onclick=()=>copy($('#csvi',app));
+  draw();
 }
+/* righe per Excel/PDF degli imbottigliamenti */
+function imbExpRighe(list){ return list.map(e=>{ const vid=(R.imb[e.id]||{}).vino||e.vino||'', w=vino(vid)||{}, lp=lottoProv(e), cdv=vinoCDV(vid);
+  return [fd(e.data),e.lotto||'',vid?vName(vid):'',cdv[0],cdv[1],w.annata?(+w.annata||w.annata):'',locNome(locAt(e.vasca,e.data)),vlabS(e.vasca),+((e.L||0)/100).toFixed(2),e.formato?confTipo(e):'',e.formato?+e.formato:'',e.formato?bott(e):'',lp?h2tTxt(provShort(lp.G)):'']; }); }
+const h2tTxt=h=>{ const d=document.createElement('div'); d.innerHTML=String(h||''); return (d.textContent||'').trim(); };
+const IMB_COLS=[{h:'Data',w:11},{h:'Lotto',w:12},{h:'Vino',w:30},{h:'Categoria',w:13},{h:'Denominazione',w:24},{h:'Annata',w:8,num:0},{h:'Locale',w:18},{h:'Contenitore',w:11},{h:'hL',w:9},{h:'Confezione',w:13},{h:'Formato L',w:10},{h:'Pezzi',w:9,num:0},{h:'Provenienza',w:36}];
+function imbXLSX(list,filtri){ if(!list.length) return toast('Nessun imbottigliamento da esportare');
+  const tit=`${azNome()} · Imbottigliamenti${filtri?' · '+filtri:''} · esportato il ${fd(today())}`;
+  scaricaBlob(xlsxBlob([{nome:'Imbottigliamenti',titolo:tit,cols:IMB_COLS,righe:imbExpRighe(list)}]),nomeFile('Imbottigliamenti '+today())+'.xlsx'); }
+async function imbPDF(list,filtri){ if(!list.length) return toast('Nessun imbottigliamento da esportare'); let J; try{ J=await loadJsPDF(); }catch(e){ return toast('Non riesco a caricare il generatore PDF: controlla la connessione'); }
+  const doc=new J({unit:'mm',format:'a4',orientation:'landscape'}), W=297, M=12, T=pdfTxt; let y=14;
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(110); doc.text(T(azNome().toUpperCase()+' · IMBOTTIGLIAMENTI · stampato il '+fd(today())),M,y); doc.setTextColor(0); y+=7;
+  doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.text(T('Imbottigliamenti'),M,y); y+=5.5;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.text(T(`${list.length} lott${list.length===1?'o':'i'} · ${nf(list.reduce((a,e)=>a+(e.L||0),0)/100,2)} hL${filtri?' · '+filtri:''}`),M,y); y+=3;
+  const cols=[0,1,2,7,8,9,10,11,12], R0=imbExpRighe(list);
+  doc.autoTable({startY:y,head:[cols.map(i=>T(IMB_COLS[i].h))],body:R0.map(r=>cols.map(i=>{ const v=r[i]; return T(typeof v==='number'?(i===8?nf(v,2):i===10?nf(v,3):nf(v,0)):String(v)); })),
+    foot:[[T('Totale'),'','','',T(nf(list.reduce((a,e)=>a+(e.L||0),0)/100,2)),'','','','']],showFoot:'lastPage',
+    margin:{left:M,right:M},styles:{fontSize:8,cellPadding:1.4},headStyles:{fillColor:[120,25,45],textColor:255,fontStyle:'bold'},footStyles:{fillColor:[240,236,236],textColor:0,fontStyle:'bold'},
+    columnStyles:{4:{halign:'right'},6:{halign:'right'},7:{halign:'right'},8:{cellWidth:70}},theme:'grid'});
+  const n=doc.getNumberOfPages(); for(let p=1;p<=n;p++){ doc.setPage(p); doc.setFontSize(7.5); doc.setTextColor(140); doc.text(T('Cantina Pratica · pagina '+p+' di '+n),W-M,204,{align:'right'}); }
+  pdfAnteprima(doc,'Imbottigliamenti',nomeFile('Imbottigliamenti '+today())+'.pdf'); }
 /* ===================== Spumanti: lotti sui lieviti (tiraggio = imbottigliamento con tiraggio:true) ===================== */
 function propTir(data,corrId){ const yy=String(data||today()).slice(2,4); const usati=attivi(S.eventi).filter(e=>e.tiraggio&&e.id!==corrId).map(e=>String(e.lotto||'')).filter(l=>l.toUpperCase().startsWith('T'+yy+'-'));
   let n=usati.reduce((m,l)=>Math.max(m,parseInt(l.split('-')[1],10)||0),0)+1; return 'T'+yy+'-'+String(n).padStart(2,'0'); }
