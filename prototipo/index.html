@@ -2482,7 +2482,7 @@ function formLavoro(ed,preset){
     <button type="button" class="btn sm" id="w-iadd">+ Aggiungi vasca</button>
    </fieldset>
    <fieldset class="lvf" id="w-prw"><legend id="w-prl">Prodotti</legend>
-    <datalist id="w-prl">${prodVisibili().map(x=>`<option value="${esc(x.nome)}">${esc(x.categoria||'')}</option>`).join('')}</datalist>
+    <datalist id="w-prdl">${prodVisibili().map(x=>`<option value="${esc(x.nome)}">${esc(x.categoria||'')}</option>`).join('')}</datalist>
     <div id="w-prs"></div><button type="button" class="btn sm" id="w-padd">+ Aggiungi prodotto</button>
     <p class="hint" style="margin:6px 0 0">Con la dose: quantità calcolata = dose × volume da trattare, con le regole delle aggiunte. Con «Scrivo io la quantità» vale quella che scrivi, divisa tra i contenitori in proporzione al vino. È solo programmato: nessuna aggiunta entra nello storico finché non convalidi.</p>
    </fieldset>
@@ -2578,7 +2578,7 @@ function formLavoro(ed,preset){
     let prSeq=0; const unitaBase=u=>{ const x=String(u||'').split(/[\/ ]/)[0]; return ['g','kg','mg','mL','L'].includes(x)?x:'g'; };
     const prLine=(p={})=>{ const pr=S.prodotti.find(x=>x.nome===p.prodotto)||{}; const d=document.createElement('div'); d.className='line lprod lprod2';
       d._su=Array.isArray(p.su)?[...p.su]:null;
-      d.innerHTML=`<label class="f">Prodotto<input class="p-n" list="w-prl" value="${esc(p.prodotto||'')}"></label>
+      d.innerHTML=`<label class="f">Prodotto<input class="p-n" list="w-prdl" value="${esc(p.prodotto||'')}"></label>
        <label class="f">Tipo<select class="p-c"><option value="">—</option><option value="generico" ${(p.classe||pr.classe)==='generico'?'selected':''}>generico</option><option value="commerciale" ${(p.classe||pr.classe)==='commerciale'?'selected':''}>commerciale</option></select></label>
        <div class="f wide"><span>Come vuoi indicare la quantità?</span><div class="row" style="gap:14px;flex-wrap:wrap"><label class="row" style="gap:6px;cursor:pointer"><input type="radio" class="p-md" name="pmd${++prSeq}" value="dose" ${p.qtaTot?'':'checked'}> Con la dose</label><label class="row" style="gap:6px;cursor:pointer"><input type="radio" class="p-md" name="pmd${prSeq}" value="man" ${p.qtaTot?'checked':''}> Scrivo io la quantità</label></div></div>
        <label class="f p-dm">Dose<input class="p-d" inputmode="decimal" value="${p.dose!=null?nfIn(p.dose,3):''}"></label>
@@ -6833,7 +6833,7 @@ const postoCls = (code,s)=>{ s=s||R.st[code]||{}; const v=VMAP[code]; return (v&
 (function(){
   let pop=null, cur=null, items=[], hi=-1;
   const close=()=>{ if(pop){ pop.remove(); pop=null; } cur=null; hi=-1; };
-  const opts=inp=>{ const dl=document.getElementById(inp.dataset.combo); return dl?[...dl.options].map(o=>({v:o.value,l:o.label&&o.label!==o.value?o.label:(o.textContent||'').trim()!==o.value?(o.textContent||'').trim():''})).filter(o=>o.v):[]; };
+  const opts=inp=>{ const dl=document.getElementById(inp.dataset.combo); return dl&&dl.options?[...dl.options].map(o=>({v:o.value,l:o.label&&o.label!==o.value?o.label:(o.textContent||'').trim()!==o.value?(o.textContent||'').trim():''})).filter(o=>o.v):[]; };
   function open(inp,all){ close(); cur=inp; const q=all?'':inp.value.trim().toLowerCase();
     items=opts(inp).filter(o=>!q||o.v.toLowerCase().includes(q)||(o.l||'').toLowerCase().includes(q)); if(!items.length) return;
     pop=document.createElement('div'); pop.className='cb-pop'; pop.setAttribute('role','listbox');
