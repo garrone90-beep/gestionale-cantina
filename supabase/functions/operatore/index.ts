@@ -17,11 +17,12 @@ const IMP = ["azienda", "locali", "recipienti", "layout", "prodotti", "prodBase"
   "fecceUnificate", "profilo", "denominazioni", "varieta", "ultimoBackup", "contiOk", "routine", "scalaFerm", "verifiche"];
 const APERTI = ["dafare", "incorso"];
 /* arrivo vino: all'operatore non arriva mai da chi viene il vino */
-/* inventario: per contenitore { ok: true } oppure { L: litri misurati }, con il teorico visto (T) e l'ora */
+/* inventario: per contenitore { ok: true } oppure { L: litri misurati }, con il teorico visto (T), l'ora e una segnalazione facoltativa (nota) */
 const invSan = (o: any) => { const r: Record<string, unknown> = {}; if (!o || typeof o !== "object") return r;
   Object.entries(o).slice(0, 3000).forEach(([k, x]: [string, any]) => { if (!k || k.length > 40 || !x || typeof x !== "object") return;
     const T = typeof x.T === "number" && isFinite(x.T) ? x.T : null, il = /^\d{4}-\d\d-\d\dT/.test(String(x.il ?? "")) ? String(x.il) : new Date().toISOString();
-    if (x.ok === true) r[k] = { ok: true, T, il }; else if (typeof x.L === "number" && isFinite(x.L) && x.L >= 0 && x.L < 1e7) r[k] = { L: x.L, T, il }; }); return r; };
+    const nota = txt(x.nota, 300).trim();
+    if (x.ok === true) r[k] = { ok: true, T, il, ...(nota ? { nota } : {}) }; else if (typeof x.L === "number" && isFinite(x.L) && x.L >= 0 && x.L < 1e7) r[k] = { L: x.L, T, il, ...(nota ? { nota } : {}) }; }); return r; };
 const pulito = (l: any) => l && l.arr ? { ...l, arr: { fornitore: "", partite: (Array.isArray(l.arr.partite) ? l.arr.partite : []).map((p: any) => ({ ...p, da: "" })) } } : l;
 
 Deno.serve(async (req: Request) => {
