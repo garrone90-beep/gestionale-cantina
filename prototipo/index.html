@@ -1464,6 +1464,8 @@ function route(){
   if(h.startsWith('vino-')&&UI.lastHash!==h){ if(!UI.keepTab) UI.vinoTab='vasche'; } UI.keepTab=false; UI.lastHash=h;
   { const nl=$('#nav-liev'); if(nl) nl.style.display=spuOn()?'':'none'; }
   const base = h==='operatore'||h.startsWith('inv-')?'lavori':h==='locali'||h==='prodotti'?'dati':h.startsWith('vino-')?'vini':h.startsWith('scheda-')?'vini':h.startsWith('gen-')?'vasche':h.startsWith('lotto-')?((S.eventi.find(x=>x.id===h.slice(6))||{}).tiraggio?'lieviti':'imbottigliamenti'):h;
+  /* la selezione dei lotti vale solo finché resti nella pagina; i filtri restano finché l'app è aperta */
+  if(h!=='imbottigliamenti'&&UI.imbSel) UI.imbSel.clear();
   $$('#nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+base?'page':'false'));
   const app = $('#app');
   if(h.startsWith('vino-')) return viewVino(app,h.slice(5));
