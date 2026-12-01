@@ -2086,7 +2086,11 @@ function bindActs(root){
     else if(a==='iferm'){ evPush({id:uid(),tipo:'fermentazione',azione:'inizio',data:asOf(),ord:Date.now(),fase:'Vinificazione',vasche:[c],creatoIl:new Date().toISOString()}); refresh(); toast(Vnome(c)+': fermentazione iniziata il '+fd(asOf())); }
     else if(a==='prog') formLavoro(null,{tipo:R.st[c].vino?'Travaso':'Pulizia vasche e attrezzature',vasche:[c]});
     else if(a==='finelav') formFineLav(c);
-    else if(a==='pronto'||a==='nopronto'){ evPush({id:uid(),tipo:'stato',data:asOf(),ord:Date.now(),fase:'Affinamento',vasca:c,pronto:a==='pronto',creatoIl:new Date().toISOString()}); refresh(); toast((a==='pronto'?Vnome(c)+': vino pronto':Vnome(c)+': tolto «pronto»')+' dal '+fd(asOf())); }
+    else if(a==='pronto'||a==='nopronto'){ const fai=()=>{ evPush({id:uid(),tipo:'stato',data:asOf(),ord:Date.now(),fase:'Affinamento',vasca:c,pronto:a==='pronto',creatoIl:new Date().toISOString()}); refresh(); toast((a==='pronto'?Vnome(c)+': vino pronto':Vnome(c)+': tolto «pronto»')+' dal '+fd(asOf())); };
+      if(a==='pronto') fai();
+      else { const st=R.st[c]||{}; const lv=programmate(c).filter(l=>LT(l.tipo)&&(LT(l.tipo).imb||/imbott/i.test(l.tipo)));
+        modal('Togli «pronto»',`<p>${esc(Vnome(c))}${st.vino?' · '+esc(vName(st.vino)):''} non sarà più segnato come <b>vino pronto da imbottigliare</b> dal ${fd(asOf())}.</p>${lv.length?`<div class="box warn" style="color:var(--ink)">C'è un imbottigliamento programmato su questa vasca (${lv.map(l=>esc(l.num||'')+(l.data?' del '+fd(l.data):'')).join(', ')}): resta in programma.</div>`:''}<p class="hint">Lo puoi rimettere quando vuoi con «Segna come pronto».</p>
+          <div class="foot"><button class="btn" data-close>Annulla</button><button class="btn pri" id="np-ok">Togli «pronto»</button></div>`,(b,close)=>{ $('#np-ok',b).onclick=()=>{ close(); fai(); }; }); } }
   });
 }
 
