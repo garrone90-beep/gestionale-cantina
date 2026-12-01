@@ -4670,7 +4670,7 @@ function viewImb(app){
     const tuttiSel=list.length&&list.every(e=>SEL.has(e.id));
     $('#ib-t',app).innerHTML=`<table class="imb-tbl"><thead><tr><th class="ck"><input type="checkbox" id="ib-all" ${tuttiSel?'checked':''} aria-label="Seleziona tutti quelli visibili"></th><th>Data</th><th>Lotto</th><th>Vino</th><th>Vasca</th><th class="r">Quantità</th><th>Formato</th><th class="r">Pezzi</th><th>Provenienza</th></tr></thead><tbody>
      ${list.map(e=>{const lp=lottoProv(e); const fut=e.data>today(); return `<tr class="${SEL.has(e.id)?'sel':''}"><td class="ck"><input type="checkbox" data-isel="${e.id}" ${SEL.has(e.id)?'checked':''} aria-label="Seleziona ${esc(e.lotto||'lotto')}"></td><td>${fd(e.data)}${fut?' <span class="chip prog">Programmata</span>':''}</td><td><a href="#lotto-${e.id}"><b>${esc(e.lotto||'—')}</b></a></td><td>${lp?tipoDot(lp.info.vino)+' '+esc(vName(lp.info.vino)):'—'}</td><td>${esc(vlab(e.vasca))}</td><td class="r">${hL(e.L)}</td><td>${fmtDi(e)||'—'}</td><td class="r">${e.formato?nf(bott(e),0)+(e.bottiglieManuali?'':' <span class="muted">calc.</span>'):'—'}</td><td class="small">${lp?provShort(lp.G):'<span class="muted">—</span>'}</td></tr>`}).join('')||`<tr><td colspan="9" class="empty">${tutti.length?'Nessun imbottigliamento con questi filtri.':'Nessun imbottigliamento registrato.'}</td></tr>`}
-     </tbody>${list.length?`<tfoot><tr><td></td><td colspan="4"><b>Totale</b></td><td class="r"><b>${hL(totL)}</b></td><td colspan="3"></td></tr></tfoot>`:''}</table>`;
+     </tbody>${list.length?`<tfoot><tr><td></td><td colspan="4"><b>Totale</b></td><td class="r"><b>${hL(totL)}</b></td><td></td><td class="r"><b>${nf(list.reduce((a,e)=>a+(e.formato?bott(e):0),0),0)}</b></td><td></td></tr></tfoot>`:''}</table>`;
     $$('[data-isel]',app).forEach(c=>c.onchange=()=>{ c.checked?SEL.add(c.dataset.isel):SEL.delete(c.dataset.isel); draw(); });
     $('#ib-all',app).onchange=e=>{ list.forEach(x=>e.target.checked?SEL.add(x.id):SEL.delete(x.id)); draw(); };
     { const x=$('#ib-sx',app); if(x) x.onclick=()=>{ SEL.clear(); draw(); }; }
@@ -4700,8 +4700,8 @@ async function imbPDF(list,filtri){ if(!list.length) return toast('Nessun imbott
   doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.text(T(`${list.length} lott${list.length===1?'o':'i'} · ${nf(list.reduce((a,e)=>a+(e.L||0),0)/100,2)} hL${filtri?' · '+filtri:''}`),M,y); y+=3;
   const cols=[0,1,2,7,8,9,10,11,12], R0=imbExpRighe(list);
   doc.autoTable({startY:y,head:[cols.map(i=>T(IMB_COLS[i].h))],body:R0.map(r=>cols.map(i=>{ const v=r[i]; return T(typeof v==='number'?(i===8?nf(v,2):i===10?nf(v,3):nf(v,0)):String(v)); })),
-    foot:[[T('Totale'),'','','',T(nf(list.reduce((a,e)=>a+(e.L||0),0)/100,2)),'','','','']],showFoot:'lastPage',
-    margin:{left:M,right:M},styles:{fontSize:8,cellPadding:1.4},headStyles:{fillColor:[120,25,45],textColor:255,fontStyle:'bold'},footStyles:{fillColor:[240,236,236],textColor:0,fontStyle:'bold'},
+    foot:[[T('Totale'),'','','',T(nf(list.reduce((a,e)=>a+(e.L||0),0)/100,2)),'','',T(nf(list.reduce((a,e)=>a+(e.formato?bott(e):0),0),0)),'']],showFoot:'lastPage',
+    margin:{left:M,right:M},styles:{fontSize:8,cellPadding:1.4},headStyles:{fillColor:[120,25,45],textColor:255,fontStyle:'bold'},footStyles:{fillColor:[240,236,236],textColor:0,fontStyle:'bold'},didParseCell:d=>{ if(d.section==='foot'&&(d.column.index===4||d.column.index===7)) d.cell.styles.halign='right'; },
     columnStyles:{4:{halign:'right'},6:{halign:'right'},7:{halign:'right'},8:{cellWidth:70}},theme:'grid'});
   const n=doc.getNumberOfPages(); for(let p=1;p<=n;p++){ doc.setPage(p); doc.setFontSize(7.5); doc.setTextColor(140); doc.text(T('Cantina Pratica · pagina '+p+' di '+n),W-M,204,{align:'right'}); }
   pdfAnteprima(doc,'Imbottigliamenti',nomeFile('Imbottigliamenti '+today())+'.pdf'); }
