@@ -14,6 +14,19 @@
   const getS = ()=>{ try{ return typeof S!=='undefined'?S:null; }catch(e){ return null; } };
   const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+  /* ---------- referti allegati alle analisi: spazio file privato «referti» (solo amministratori) ---------- */
+  const BUCKET='referti';
+  window.DOCS={ remoto:true, attivo:false,
+    async salva(f){ const nome=String(f.name||'referto').replace(/[^\w.\- ]+/g,'_').slice(-80)||'referto';
+      const path=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2))+'/'+nome;
+      const {error}=await sb.storage.from(BUCKET).upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false});
+      if(error) throw new Error(/bucket/i.test(error.message)?'archivio dei referti non ancora attivo':error.message);
+      return {path,nome:f.name||nome,size:f.size||0,tipo:f.type||''}; },
+    async url(d){ const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(d.path,600); if(error) throw new Error(error.message); return data.signedUrl; },
+    async elimina(d){ const {error}=await sb.storage.from(BUCKET).remove([d.path]); if(error) throw new Error(error.message); } };
+  /* l'archivio esiste? (finché non è creato su Supabase, l'app non propone di conservare i file) */
+  async function attivaDocs(){ try{ const {error}=await sb.storage.from(BUCKET).list('',{limit:1}); window.DOCS.attivo=!error; }catch(e){ window.DOCS.attivo=false; } }
+
   /* ---------- schermate prima del programma ---------- */
   function schermo(html){ let d=document.getElementById('cl-scr'); if(!d){ d=document.createElement('div'); d.id='cl-scr'; document.body.appendChild(d); }
     d.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#F4F2EE;font-family:system-ui,-apple-system,Segoe UI,sans-serif;padding:16px';
@@ -53,6 +66,7 @@
       const {data:prof,error:pe}=await sb.from('profili').select('ruolo,attivo,nome').eq('id',user.id).maybeSingle(); if(pe) throw pe;
       if(!prof||!prof.attivo) return errore(`L'utente <b>${esc(user.email)}</b> non è ancora abilitato. Chiedi all'amministratore di attivarlo.`,true);
       ruolo=prof.ruolo; window.__IO={nome:prof.nome||user.email||''}; /* chi inserisce (per «Annulla inserimenti recenti») */
+      if(ruolo==='admin') attivaDocs();
       if(ruolo==='operatore') return avviaOperatore(prof);
       const [rec,imp]=await Promise.all([tutte('record','tipo,id,data,aggiornato'),tutte('impostazioni','chiave,valore,aggiornato'),caricaUtenti()]);
       const S0={}; imp.forEach(r=>{ S0[r.chiave]=r.valore; }); Object.keys(REC).forEach(k=>{ S0[k]=[]; });
