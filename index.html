@@ -1171,7 +1171,7 @@ function notaV(t){ t=String(t||''); const m=/^Da lavoro (\S+?)(?=: | · |\.|$)/.
   let r=t.slice(m[0].length).replace(/\s*·\s*partita \d+ di \d+/g,'');
   if(!l){ return /^: /.test(r)?'Da lavoro '+num:t.replace(/\s*·\s*partita \d+ di \d+/g,''); }
   const pezzi=[lavTitolo(l),l.titolo,ex.diff?'Differenze: '+ex.diff:'',ex.note,l.tipo].filter(Boolean).sort((a,b)=>b.length-a.length);
-  for(const p of pezzi){ const k=r.indexOf(p); if(k>=0) r=r.slice(0,k)+r.slice(k+p.length); }
+  for(const p of pezzi){ const k=r.indexOf(p); if(k>=0&&!/Nota(?: di [^:.]+)?: (?:[^.]* · )?$/.test(r.slice(0,k))) r=r.slice(0,k)+r.slice(k+p.length); }
   r=r.replace(/^[\s.:·]+/,'').replace(/(\.\s*){2,}/g,'. ').replace(/[\s·]+$/,'').trim();
   return `Da lavoro ${num}${l.tipo?' · '+l.tipo:''}`+(r&&!/^[.:·\s]*$/.test(r)?'. '+r:''); }
 /* come notaV, in HTML, con il numero del lavoro cliccabile */
@@ -2735,7 +2735,7 @@ function lavDettaglio(id){
     ${cs.length&&!imbRighe(l).length?`<dt>Contenitori</dt><dd>${cs.length>6?`<div class="small">${esc(elencoV(cs))}</div><details><summary class="small">dettaglio (alla programmazione)</summary><ul style="margin:0;padding-left:18px">${vsTxt}</ul></details>`:`<ul style="margin:0;padding-left:18px">${vsTxt}</ul><span class="small muted">alla programmazione (${fd((l.rif||{}).data||today())})</span>`}</dd>`:''}
    </dl>
    ${imbRighe(l).length?`<h3 style="margin:10px 0 4px">Da imbottigliare</h3><ol style="margin:0;padding-left:20px">${imbRighe(l).map((i,k)=>{ const x=imbEsec(l,k), reg=(l.imbReg||{})[k];
-     return `<li>${esc(imbTxtR(i,rifSt(l)))}${ilDi(l,i).length?`<br><span class="small">In linea: ${esc(ilElenco(ilDi(l,i)))}</span>`:''}${(l.prodotti||[]).some(p=>prodSu(l,p).includes(i.vasca))?`<br><span class="small">Prodotti in linea: ${esc((l.prodotti||[]).filter(p=>prodSu(l,p).includes(i.vasca)).map(p=>p.prodotto).join(', '))}</span>`:''}${x.fatto===false?' <span class="chip scad">non fatto</span>':''}${x.pz||x.L?`<br><span class="small">Dichiarato: <b>${x.pz?nf(x.pz,0)+' '+imbPzN(i):''}${x.pz&&x.L?' · ':''}${x.L?hL(x.L):''}</b></span>`:''}${x.vuota?' <span class="small">· vasca svuotata</span>':''}${reg?` <span class="chip ok">${reg==='saltato'?'saltato':'registrato'}</span>`:''}</li>`; }).join('')}</ol>`:''}
+     return `<li>${esc(imbTxtR(i,rifSt(l)))}${ilDi(l,i).length?`<br><span class="small">In linea: ${esc(ilElenco(ilDi(l,i)))}</span>`:''}${(l.prodotti||[]).some(p=>prodSu(l,p).includes(i.vasca))?`<br><span class="small">Prodotti in linea: ${esc((l.prodotti||[]).filter(p=>prodSu(l,p).includes(i.vasca)).map(p=>p.prodotto).join(', '))}</span>`:''}${x.fatto===false?' <span class="chip scad">non fatto</span>':''}${x.pz||x.L?`<br><span class="small">Dichiarato: <b>${x.pz?nf(x.pz,0)+' '+imbPzN(i):''}${x.pz&&x.L?' · ':''}${x.L?hL(x.L):''}</b></span>`:''}${x.vuota?' <span class="small">· vasca svuotata</span>':''}${x.lotto&&x.lotto!==i.lotto?`<br><span class="small">Lotto dichiarato: <b>${esc(x.lotto)}</b></span>`:''}${x.nota?`<br><span class="small">✎ ${esc(x.nota)}</span>`:''}${reg==='saltato'?` <span class="chip warn">saltato · non registrato</span> <button type="button" class="btn sm" data-imbreg="${k}" data-lid="${esc(l.id)}">Registra ora</button>`:reg?(ev=>` <span class="chip ok">registrato</span>${ev?` <a class="small" href="#lotto-${esc(ev.id)}" data-close>${esc(ev.lotto?'lotto '+ev.lotto:'apri')}</a>`:''}`)(S.eventi.find(e=>e.id===reg&&e.stato!=='rettificato')):''}</li>`; }).join('')}</ol>`:''}
    ${l.arr?`<h3 style="margin:10px 0 4px">Vino in arrivo</h3>${arrHTML(l)}`:''}
    ${lavHaMov(l)&&(!l.arr||(l.esec&&l.esec.mov))?`<h3 style="margin:10px 0 4px">${l.arr?'Previsto e scaricato davvero':'Movimenti previsti'}</h3>${movTab(l,true)}`:''}
    ${(l.prodotti||[]).length?`<h3 style="margin:10px 0 4px">Prodotti</h3>${prodTab(l,true)}`:''}
@@ -2778,11 +2778,13 @@ function dichiaraEsec(l,stato,o={}){
    <p class="small" style="margin-top:0"><b>${esc(lavTitolo(l))}</b></p>
    ${fatto?`<div class="fg"><label class="f">Quando l'hai fatto<input type="datetime-local" id="x-il" value="${ora}"></label>${o.op?'':`<label class="f">Chi l'ha fatto${assSelHTML('x-da',o.chi||'',!!o.chiEst)}</label>`}</div>
      ${l.tipo==='Colmatura'?`<label class="f" style="margin-top:8px">Litri usati in tutto${l.colm&&l.colm.da?' dalla '+esc(vnome(l.colm.da)):''} <span class="muted small">(facoltativo)</span><input id="x-cL" inputmode="decimal" placeholder="${l.colm&&l.colm.L?'previsti '+nfIn(l.colm.L,1):'es. 40'}"></label>`:''}
-     ${IR.length===1?`<label class="row" style="gap:8px;margin:10px 0 0"><input type="checkbox" id="x-ivu" ${IR[0].q==='tutto'?'checked':''}> <span>La <b>${esc(vlab(IR[0].vasca))}</b> è rimasta vuota</span></label>`:''}
+     ${IR.length===1?`<label class="row" style="gap:8px;margin:10px 0 0"><input type="checkbox" id="x-ivu" ${IR[0].q==='tutto'?'checked':''}> <span>La <b>${esc(vlab(IR[0].vasca))}</b> è rimasta vuota</span></label><label class="f" style="margin-top:8px">Lotto <span class="muted small">(facoltativo)</span><input id="x-ilo" maxlength="40" value="${esc((ex.imb&&ex.imb.lotto)||'')}" placeholder="${esc(IR[0].lotto||'')}"></label>`:''}
      ${multiI?`<fieldset class="lvf" style="margin-top:10px"><legend>Imbottigliamenti</legend>${IR.map((i,k)=>`<div style="border-top:1px solid var(--line);padding:8px 0">
         <label class="row" style="gap:8px"><input type="checkbox" data-if="${k}" checked> <span><b>${esc(imbTxtR(i,stOggi()))}</b></span></label>
         <div class="fg" data-ib="${k}"><label class="f">${esc(imbPzN(i).replace(/^./,c=>c.toUpperCase()))} ${imbPzN(i)==='bag in box'?'fatti':'fatte'}<input data-ipz="${k}" inputmode="numeric" placeholder="come previsto"></label><label class="f">hL usciti<input data-iL="${k}" inputmode="decimal" placeholder="come previsto"></label>
-        <label class="row" style="gap:6px;align-self:end"><input type="checkbox" data-ivu="${k}" ${i.q==='tutto'?'checked':''}> la vasca si è svuotata</label></div></div>`).join('')}<p class="hint" style="margin:4px 0 0">Togli la spunta a quelli che non hai fatto.</p></fieldset>`:''}
+        <label class="row" style="gap:6px;align-self:end"><input type="checkbox" data-ivu="${k}" ${i.q==='tutto'?'checked':''}> la vasca si è svuotata</label>
+        <label class="f">Lotto <span class="muted small">(facoltativo)</span><input data-ilo="${k}" maxlength="40" value="${esc(imbEsec(l,k).lotto||'')}" placeholder="${esc(i.lotto||'')}"></label>
+        <label class="f wide">Note su questa vasca<textarea data-ino="${k}" maxlength="500" placeholder="facoltative">${esc(imbEsec(l,k).nota||'')}</textarea></label></div></div>`).join('')}<p class="hint" style="margin:4px 0 0">Togli la spunta a quelli che non hai fatto.</p></fieldset>`:''}
      <label class="row" style="gap:8px;margin:10px 0"><input type="checkbox" id="x-dv" ${conc?'checked':''}> <span>Qualcosa è andato diversamente dal previsto</span></label>
      <div id="x-box" ${conc?'':'hidden'}>
       ${mv.length?`<fieldset class="lvf"><legend>${l.arr?'Scaricato davvero (hL per vasca)':'Movimenti fatti davvero'}</legend>${mv.map((m,i)=>`<div class="fg" style="align-items:end"><div class="f"><span>${esc(l.arr?ptNome(ptDi(m.da)):vlab(m.da))} → ${m.a==='?'?'da concordare':esc(vlab(m.a))}</span><span class="small muted">previsto: ${l.arr&&movQtaL(m,null,mv)?hL(movQtaL(m,null,mv)):movQtaTxt(m)}</span></div>
@@ -2791,7 +2793,7 @@ function dichiaraEsec(l,stato,o={}){
       ${ps.length?`<fieldset class="lvf"><legend>Prodotti usati davvero</legend><div class="fg">${ps.map((p,i)=>`<label class="f">${esc(p.prodotto)} <span class="muted small">(da aggiungere ${esc(daAgg(p)||'—')})</span><input data-xp="${i}" value="${esc((o.prodX||ex.prodotti||[])[i]||'')}" placeholder="come previsto"></label>`).join('')}</div></fieldset>`:''}
       <label class="f wide">Cosa è cambiato<textarea id="x-df" placeholder="es. G08 era sporca, il vino è andato in G11">${esc(o.diff||ex.diff||'')}</textarea></label>
      </div>
-     <label class="f wide">Note<textarea id="x-no" placeholder="facoltative">${esc(ex.note||'')}</textarea></label>`
+     ${multiI?(ex.note?`<label class="f wide">Note generali<textarea id="x-no" placeholder="facoltative">${esc(ex.note)}</textarea></label>`:''):`<label class="f wide">Note<textarea id="x-no" placeholder="facoltative">${esc(ex.note||'')}</textarea></label>`}`
    :`${o.op?'':`<label class="f">Chi doveva farlo${assSelHTML('x-da',o.chi||'',!!o.chiEst)}</label>`}<label class="f wide">Perché non è stato fatto<textarea id="x-no" placeholder="es. pompa guasta, manca il prodotto"></textarea></label>`}
    <p class="hint">${fatto?'Lo dichiari tu: giacenze e storico restano come sono finché il responsabile non convalida.':'Il responsabile lo vede e decide se riprogrammarlo o annullarlo.'}</p>
    <div id="msg" class="err"></div>
@@ -2799,17 +2801,17 @@ function dichiaraEsec(l,stato,o={}){
     assBind(b,'x-da');
     const dv=$('#x-dv',b); if(dv) dv.onchange=()=>{ $('#x-box',b).hidden=!dv.checked; };
     $$('[data-if]',b).forEach(x=>{ const f=()=>{ $(`[data-ib="${x.dataset.if}"]`,b).hidden=!x.checked; }; x.onchange=f; f(); });
-    $('#fex',b).onsubmit=e=>{ e.preventDefault(); const m=$('#msg',b); const no=$('#x-no',b).value.trim(); const chi=o.op||assVal(b,'x-da').nome;
+    $('#fex',b).onsubmit=e=>{ e.preventDefault(); const m=$('#msg',b); const no=$('#x-no',b)?$('#x-no',b).value.trim():''; const chi=o.op||assVal(b,'x-da').nome;
       if(!fatto&&!no){ m.textContent='Scrivi il motivo.'; return; }
       const diverso=fatto&&dv.checked;
       let movX=null, prodX=null;
       if(diverso){ movX=mv.map((r,i)=>{ const a=$(`[data-xa="${i}"]`,b).value, L=toL($(`[data-xl="${i}"]`,b).value,'hL'); return {a:a||'',L:L||null}; });
         const manca=mv.findIndex((r,i)=>r.a==='?'&&!movX[i].a); if(manca>=0){ m.textContent='Indica dove è arrivato il vino di '+(l.arr?ptNome(ptDi(mv[manca].da)):vlab(mv[manca].da))+'.'; return; }
         prodX=ps.map((p,i)=>$(`[data-xp="${i}"]`,b).value.trim()); }
-      const imbsX=multiI?IR.map((i,k)=>({fatto:$(`[data-if="${k}"]`,b).checked,pz:Math.floor(num($(`[data-ipz="${k}"]`,b).value)||0)||null,L:toL($(`[data-iL="${k}"]`,b).value,'hL')||null,vuota:$(`[data-ivu="${k}"]`,b).checked||undefined})):null;
-      const imbX=$('#x-ipz',b)?{...(diverso?{pz:Math.floor(num($('#x-ipz',b).value)||0)||null,L:toL($('#x-iL',b).value,'hL')}:{}),...($('#x-ivu',b)&&$('#x-ivu',b).checked?{vuota:true}:{})}:null;
+      const imbsX=multiI?IR.map((i,k)=>({fatto:$(`[data-if="${k}"]`,b).checked,pz:Math.floor(num($(`[data-ipz="${k}"]`,b).value)||0)||null,L:toL($(`[data-iL="${k}"]`,b).value,'hL')||null,vuota:$(`[data-ivu="${k}"]`,b).checked||undefined,lotto:$(`[data-ilo="${k}"]`,b).value.trim()||undefined,nota:$(`[data-ino="${k}"]`,b).value.trim()||undefined})):null;
+      const imbX=$('#x-ipz',b)?{...(diverso?{pz:Math.floor(num($('#x-ipz',b).value)||0)||null,L:toL($('#x-iL',b).value,'hL')}:{}),...($('#x-ivu',b)&&$('#x-ivu',b).checked?{vuota:true}:{}),...($('#x-ilo',b)&&$('#x-ilo',b).value.trim()?{lotto:$('#x-ilo',b).value.trim()}:{})}:null;
       const il=fatto&&$('#x-il',b).value?new Date($('#x-il',b).value).toISOString():new Date().toISOString();
-      l.esec={il,da:chi,note:no,comePrevisto:fatto?!diverso&&!(imbsX&&imbsX.some(x=>!x.fatto)):null,diff:diverso?$('#x-df',b).value.trim():'',mov:movX,prodotti:prodX,imb:imbX&&(imbX.pz||imbX.L||imbX.vuota)?imbX:null,imbs:imbsX||undefined,colmL:$('#x-cL',b)&&$('#x-cL',b).value.trim()?num($('#x-cL',b).value):null,spunte:o.spunte||null,dichiaratoIl:new Date().toISOString()};
+      l.esec={il,da:chi,note:no,comePrevisto:fatto?!diverso&&!(imbsX&&imbsX.some(x=>!x.fatto)):null,diff:diverso?$('#x-df',b).value.trim():'',mov:movX,prodotti:prodX,imb:imbX&&(imbX.pz||imbX.L||imbX.vuota||imbX.lotto)?imbX:null,imbs:imbsX||undefined,colmL:$('#x-cL',b)&&$('#x-cL',b).value.trim()?num($('#x-cL',b).value):null,spunte:o.spunte||null,dichiaratoIl:new Date().toISOString()};
       lavLog(l,stato,(fatto?(diverso?'Fatto, con differenze':'Fatto come previsto'):'Non fatto: '+no)+(chi?' — dichiarato da '+chi:''));
       close(); if(o.prima) o.prima(); refresh(); toast(fatto?'Segnato come fatto':'Segnato come non fatto'); if(o.poi) o.poi(); };
   });
@@ -2842,8 +2844,9 @@ function apriRegistrazione(l){
   const T=LT(l.tipo)||{}, ex=l.esec||{}, st=stOggi(), mv=lavMov(l);
   const note=`Da lavoro ${l.num||''}${l.tipo?' · '+l.tipo:''}`;
   /* differenze e note dell'operatore riguardano tutto il lavoro: si mostrano come avviso nel modulo, non si copiano su ogni movimento */
-  const avvisoOp=()=>{ if(!ex.diff&&!ex.note) return; setTimeout(()=>{ const ds=document.querySelectorAll('.ov .dbody'); const d=ds[ds.length-1]; if(!d||d.querySelector('.cv-opnote')) return;
-    d.insertAdjacentHTML('afterbegin',`<div class="box small cv-opnote" style="margin:0 0 8px;color:var(--ink)"><b>Dal lavoro ${esc(l.num||'')}</b>${ex.diff?`<div>Differenze: ${esc(ex.diff)}</div>`:''}${ex.note?`<div>Nota${ex.da?' di '+esc(ex.da):''}: ${esc(ex.note)}</div>`:''}<div class="hint">Resta nel lavoro. Se riguarda questa vasca, correggi i volumi o scrivilo nelle note qui sotto.</div></div>`); },0); };
+  const notaNelCampo=T.reg==='imb';
+  const avvisoOp=()=>{ if(notaNelCampo&&imbRighe(l).length>1) return; if(!ex.diff&&!(ex.note&&!notaNelCampo)) return; setTimeout(()=>{ const ds=document.querySelectorAll('.ov .dbody'); const d=ds[ds.length-1]; if(!d||d.querySelector('.cv-opnote')) return;
+    d.insertAdjacentHTML('afterbegin',`<div class="box small cv-opnote" style="margin:0 0 8px;color:var(--ink)"><b>Dal lavoro ${esc(l.num||'')}</b>${ex.diff?`<div>Differenze: ${esc(ex.diff)}</div>`:''}${ex.note&&!notaNelCampo?`<div>Nota${ex.da?' di '+esc(ex.da):''}: ${esc(ex.note)}</div>`:''}<div class="hint">Resta nel lavoro. Se riguarda questa vasca, correggi i volumi o scrivilo nelle note qui sotto.</div></div>`); },0); };
   const tratte=mv.map((m,i)=>{ const x=(ex.mov||[])[i]||{}; const a=x.a||(m.a==='?'?'':m.a); const L=x.L||movQtaL(m,st,mv); return {da:m.da,a,L:L||null}; });
   const trattati=mv.length?[...new Set(tratte.map(t=>t.a).filter(isCode))]:lavCodes(l);
   /* un prodotto su tutti i contenitori trattati: una riga; su una parte: una riga per contenitore */
@@ -2879,7 +2882,7 @@ function apriRegistrazione(l){
   else if(T.reg==='imb'&&imbRighe(l).length>1){ apriImbRiga(l,{note,tir:!!T.tir}); }
   else if(T.reg==='imb'){ const i=l.imb, x=ex.imb||{};
     if(i&&i.vasca){ const e=imbStima(i,st); const pz=x.pz||(i.q==='pz'?i.pz:null); const L=x.L||(x.pz?x.pz*(i.formato||0.75):null)||(i.q==='pz'?null:e.L);
-      formImbottigliamento({vasca:i.vasca,L:L||null,litriManuali:!!L,bottiglie:pz||undefined,bottiglieManuali:!!pz,formato:i.formato,conf:imbConf(i),lotto:i.lotto||'',data:today(),note,tiraggio:!!T.tir,svuota:!!x.vuota,inLinea:ilDi(l,i),aggiunte:T.tir?undefined:aggImbDi(l,i.vasca)}); }
+      formImbottigliamento({vasca:i.vasca,L:L||null,litriManuali:!!L,bottiglie:pz||undefined,bottiglieManuali:!!pz,formato:i.formato,conf:imbConf(i),lotto:x.lotto||i.lotto||'',data:today(),note:imbNotaOp(l,0,note),tiraggio:!!T.tir,svuota:!!x.vuota,inLinea:ilDi(l,i),aggiunte:T.tir?undefined:aggImbDi(l,i.vasca)}); }
     else formImbottigliamento({vasca:(l.vasche||[])[0],L:lavVolBase(l)||null,data:today(),note,tiraggio:!!T.tir}); }
   else if(T.reg==='an'){ const v=(st[(l.vasche||[])[0]]||{}).vino; if(!v){ UI.pendLav=null; toast('La vasca non contiene vino: impossibile registrare l\'analisi'); return; } formAnalisi(v,null,{ambito:'vasca',vasche:l.vasche.filter(c=>(st[c]||{}).vino===v),data:today()}); }
 }
@@ -2897,18 +2900,35 @@ function aggImbDi(l,c){ const ex=l.esec||{};
 /* trattamenti in linea della riga (i lavori di ieri li avevano per tutto il lavoro) */
 const ilDi=(l,i)=>Array.isArray(i&&i.inLinea)?i.inLinea:(l.inLinea||[]);
 /* imbottigliamento da più vasche: un imbottigliamento per riga, uno dopo l'altro; il lavoro si convalida quando sono tutte registrate (o saltate) */
+/* nota dell'operatore per la riga k: va nel campo note della registrazione, dove si può tenere o cancellare */
+const imbNotaOp=(l,k,base)=>{ const ex=l.esec||{}, x=imbEsec(l,k), gen=imbRighe(l).length>1?'':ex.note; const n=[x.nota,gen].filter(Boolean).join(' · ');
+  return (base||'')+(n?(base?'. ':'')+'Nota'+(ex.da?' di '+ex.da:'')+': '+n:''); };
+/* differenze e note generali del lavoro: avviso in cima a ogni modulo delle righe */
+const avvisoImbGen=l=>{ const ex=l.esec||{}; if(!ex.diff&&!ex.note) return; setTimeout(()=>{ const ds=document.querySelectorAll('.ov .dbody'); const d=ds[ds.length-1]; if(!d||d.querySelector('.cv-opnote')) return;
+  d.insertAdjacentHTML('afterbegin',`<div class="box small cv-opnote" style="margin:0 0 8px;color:var(--ink)"><b>Dal lavoro ${esc(l.num||'')}</b>${ex.diff?`<div>Differenze: ${esc(ex.diff)}</div>`:''}${ex.note?`<div>Nota${ex.da?' di '+esc(ex.da):''}: ${esc(ex.note)}</div>`:''}<div class="hint">Vale per tutto il lavoro: se riguarda questa vasca, correggi i dati o scrivilo nelle note.</div></div>`); },0); };
 function apriImbRiga(l,o){ const IR=imbRighe(l), reg=l.imbReg||{};
   const todo=IR.map((i,k)=>k).filter(k=>!reg[k]&&imbEsec(l,k).fatto!==false);
   if(!todo.length){ if(!['convalidato','annullato'].includes(l.stato)){ const evs=Object.values(reg).filter(x=>x&&x!=='saltato'), n=evs.length;
       l.convalida={il:new Date().toISOString(),ev:evs[evs.length-1]||undefined,titolo:n===1?'1 imbottigliamento':n+' imbottigliamenti'}; lavLog(l,'convalidato','Convalidato: '+l.convalida.titolo+' registrati');
       UI.pendLav=null; refresh(); toast('Lavoro convalidato'); } return; }
-  const k=todo[0], i=IR[k], x=imbEsec(l,k), st=stOggi(), e=imbStima(i,st);
+  const k=todo[0], i=IR[k], x=imbEsec(l,k), st=stOggi(), e=imbStima(i,st); const nGia=Object.values(reg).filter(v=>v&&v!=='saltato').length;
   const pz=x.pz||(i.q==='pz'?i.pz:null), L=x.L||(x.pz?x.pz*(i.formato||0.75):null)||(i.q==='pz'?null:e.L);
   UI.pendLav={id:l.id,nEv:S.eventi.length,nAn:S.analisi.length,imbK:k};
-  formImbottigliamento({vasca:i.vasca,L:L||null,litriManuali:!!L,bottiglie:pz||undefined,bottiglieManuali:!!pz,formato:i.formato,conf:imbConf(i),lotto:i.lotto||'',data:today(),note:o.note||'',tiraggio:o.tir,svuota:!!x.vuota,inLinea:ilDi(l,i),aggiunte:o.tir?undefined:aggImbDi(l,i.vasca),
-    titoloExtra:`vasca ${k+1} di ${IR.length}`,poi:()=>apriImbRiga(l,o),salta:()=>{ (l.imbReg=l.imbReg||{})[k]='saltato'; UI.pendLav=null; save(); apriImbRiga(l,o); }}); }
+  avvisoImbGen(l);
+  formImbottigliamento({vasca:i.vasca,L:L||null,litriManuali:!!L,bottiglie:pz||undefined,bottiglieManuali:!!pz,formato:i.formato,conf:imbConf(i),lotto:x.lotto||i.lotto||'',data:today(),note:imbNotaOp(l,k,o.note||''),tiraggio:o.tir,svuota:!!x.vuota,inLinea:ilDi(l,i),aggiunte:o.tir?undefined:aggImbDi(l,i.vasca),
+    titoloExtra:`vasca ${k+1} di ${IR.length}${nGia?` · ${nGia} già registrat${nGia===1?'o':'i'}`:''}`,poi:()=>apriImbRiga(l,o),
+    salta:()=>{ const ultima=todo.length===1; modal('Salta questa vasca?',`<p>L'imbottigliamento della <b>${esc(vnome(i.vasca))}</b> <b>non verrà registrato</b>: il vino resta in vasca.</p>${ultima?`<div class="box warn" style="color:var(--ink)">È l'ultima riga: il lavoro si chiude con ${nGia} imbottigliament${nGia===1?'o':'i'} su ${IR.length}.</div>`:`<p class="small">Poi passi alla riga successiva.</p>`}<p class="hint">Potrai registrarlo anche dopo, dal dettaglio del lavoro con «Registra ora».</p>
+      <div class="foot"><button class="btn" id="sk-no">Torna all'imbottigliamento</button><button class="btn pri" id="sk-ok">Salta</button></div>`,(b,close)=>{ $('#sk-ok',b).onclick=()=>{ close(); (l.imbReg=l.imbReg||{})[k]='saltato'; UI.pendLav=null; save(); apriImbRiga(l,o); }; $('#sk-no',b).onclick=()=>{ close(); apriImbRiga(l,o); }; }); }}); }
+/* «Registra ora» su una riga saltata (anche a lavoro già convalidato): imbottigliamento precompilato, poi collegato alla riga */
+function registraImbRiga(l,k){ const i=imbRighe(l)[k]; if(!i) return; const x=imbEsec(l,k), st=stOggi(), e=imbStima(i,st);
+  const pz=x.pz||(i.q==='pz'?i.pz:null), L=x.L||(x.pz?x.pz*(i.formato||0.75):null)||(i.q==='pz'?null:e.L);
+  UI.pendLav={id:l.id,nEv:S.eventi.length,nAn:S.analisi.length,imbK:k,dopo:true};
+  formImbottigliamento({vasca:i.vasca,L:L||null,litriManuali:!!L,bottiglie:pz||undefined,bottiglieManuali:!!pz,formato:i.formato,conf:imbConf(i),lotto:x.lotto||i.lotto||'',data:today(),note:imbNotaOp(l,k,'Da lavoro '+(l.num||'')+' · '+l.tipo),svuota:!!x.vuota,inLinea:ilDi(l,i),aggiunte:aggImbDi(l,i.vasca),
+    titoloExtra:`vasca ${k+1} di ${imbRighe(l).length} · era stata saltata`,poi:()=>{ if((l.imbReg||{})[k]&&(l.imbReg||{})[k]!=='saltato'){ save(); toast('Imbottigliamento collegato al lavoro'); } }}); }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-imbreg]'); if(!b) return; const l=lavori().find(x=>x.id===b.dataset.lid); if(!l) return;
+  document.querySelectorAll('.ov').forEach(o=>o.remove()); document.body.style.overflow=''; registraImbRiga(l,+b.dataset.imbreg); });
 function lavCheckPend(){ const p=UI.pendLav; if(!p) return; const l=lavori().find(x=>x.id===p.id); if(!l){UI.pendLav=null;return;}
-  if(p.imbK!=null){ if(S.eventi.length>p.nEv){ const ev=S.eventi[S.eventi.length-1]; (l.imbReg=l.imbReg||{})[p.imbK]=ev.id; (l.storia=l.storia||[]).push({il:new Date().toISOString(),stato:l.stato,nota:'Registrato: '+evTitle(ev)}); UI.pendLav=null; } return; }
+  if(p.imbK!=null){ if(S.eventi.length>p.nEv){ const ev=S.eventi[S.eventi.length-1]; const ri=imbRighe(l)[p.imbK]; if(ev.tipo!=='imbottigliamento'||(ri&&ev.vasca!==ri.vasca)){ UI.pendLav=null; return; } (l.imbReg=l.imbReg||{})[p.imbK]=ev.id; (l.storia=l.storia||[]).push({il:new Date().toISOString(),stato:l.stato,nota:'Registrato: '+evTitle(ev)}); UI.pendLav=null; } return; }
   if(S.eventi.length>p.nEv){ const ev=S.eventi[S.eventi.length-1]; l.convalida={il:new Date().toISOString(),ev:ev.id,titolo:evTitle(ev)}; lavLog(l,'convalidato','Convalidato con registrazione: '+evTitle(ev)); UI.pendLav=null; }
   else if(S.analisi.length>p.nAn){ const a=S.analisi[S.analisi.length-1]; l.convalida={il:new Date().toISOString(),ev:'an:'+a.id,titolo:'Analisi del '+fd(a.data)}; lavLog(l,'convalidato','Convalidato con analisi registrata'); UI.pendLav=null; } }
 
