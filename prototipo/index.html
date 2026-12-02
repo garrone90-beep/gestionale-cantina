@@ -5437,7 +5437,7 @@ function viewVino(app,id){
   } else if(UI.vinoTab==='analisi'){
     anPanel(tc,id);
   } else if(UI.vinoTab==='genealogia'){
-    tc.innerHTML=t.vs.length?t.vs.map(c=>`<section class="panel" style="margin-bottom:12px"><div class="spread"><h2>${vkind(c)} ${esc(vlabS(c))} · ${hL(R.st[c].L)}</h2><a class="btn pri" href="#gen-${esc(c)}">Apri genealogia completa</a></div>${compBar(c)}</section>`).join(''):'<div class="empty">Questo vino non è in nessuna vasca.</div>';
+    tc.innerHTML=(t.vs.length?t.vs.map(c=>`<section class="panel" style="margin-bottom:12px"><div class="spread"><h2>${vkind(c)} ${esc(vlabS(c))} · ${hL(R.st[c].L)}</h2><a class="btn pri" href="#gen-${esc(c)}">Apri genealogia completa</a></div>${compBar(c)}</section>`).join(''):'')+genUscite(id,!t.vs.length);
   } else if(UI.vinoTab==='provenienza'){
     tc.innerHTML=provenienza(id);
   } else {
@@ -5576,6 +5576,17 @@ function analisiTable(id,readonly,filt,lista){
   <tbody>${params.map(p=>`<tr><td class="p">${esc(p)}${udm(p)?`<span class="an-u">${esc(udm(p))}</span>`:''}</td>${an.map(a=>{const x=a.valori[p];const s=fmtVal(x);return `<td class="v ${s?'':'nd'}">${s?(x&&x.fl?`<span class="an-fl" title="Fuori dall'intervallo consueto: valore confermato al salvataggio">${s} !</span>`:s):'·'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
   ${an.some(a=>a.note||a.fonte||a.controlli)?`<ul class="small muted" style="margin-top:8px">${an.filter(a=>a.note||a.fonte||a.storia?.length||a.controlli).map(a=>`<li>${fd(a.data)}: ${esc([a.fonte&&'fonte '+a.fonte,a.note,a.storia?.length?`corretta ${a.storia.length} volta/e, versioni precedenti conservate`:'',a.controlli?'confermati al salvataggio, fuori dall\'intervallo consueto: '+a.controlli.avvisi.join(' · '):''].filter(Boolean).join(' · '))}</li>`).join('')}</ul>`:''}
   ${an.some(a=>a.controlli)?'<p class="hint">«!» = valore fuori dall\'intervallo consueto, confermato da chi l\'ha inserito.</p>':''}`;
+}
+/* dove è finito il vino: lotti imbottigliati (e di tiraggio) e altri vini in cui è confluito; ognuno porta alla sua genealogia */
+function genUscite(id,vuoto){
+  const lotti=attivi(S.eventi).filter(e=>e.tipo==='imbottigliamento'&&e.data<=asOf()&&((R.imb[e.id]||{}).vino||e.vino)===id).sort((a,b)=>a.data<b.data?1:-1);
+  const conf=S.vini.filter(w=>w.id!==id).map(w=>({w,L:(R.apporti[w.id]||[]).filter(a=>a.da===id).reduce((s,a)=>s+(a.L||0),0),d:(R.apporti[w.id]||[]).filter(a=>a.da===id).map(a=>a.data).sort().pop()})).filter(x=>x.L>1e-6||x.d);
+  if(!lotti.length&&!conf.length) return vuoto?'<div class="empty">Questo vino non è in nessuna vasca e non risultano imbottigliamenti o passaggi in altri vini.</div>':'';
+  const ultimo=[...lotti.map(e=>e.data),...conf.map(x=>x.d||'')].sort().pop();
+  return `${vuoto?`<div class="box small" style="margin-bottom:12px;color:var(--ink)">Il vino oggi non è in nessuna vasca${lotti.length&&!conf.length?`: è stato imbottigliato${lotti.length>1?' in '+lotti.length+' lotti, l\'ultimo':''} il ${fd(lotti[0].data)}`:ultimo?` · ultima uscita il ${fd(ultimo)}`:''}. La genealogia si vede da ciascun lotto.</div>`:''}
+   ${lotti.length?`<section class="panel" style="margin-bottom:12px"><h3 style="margin-top:0">${vuoto?'Imbottigliato nei lotti':'Già imbottigliato'}</h3>${lotti.map(e=>{ const lp=lottoProv(e);
+     return `<div style="border-top:1px solid var(--line);padding:10px 0"><div class="spread"><div><b>${e.tiraggio?'Tiraggio':'Lotto'} ${esc(e.lotto||'senza numero')}</b> · ${fd(e.data)} · ${esc(vnome(e.vasca))} · ${hL(e.L)}${e.formato?' · '+nf(bott(e),0)+' '+pezzi(e,bott(e)):''}</div><a class="btn pri sm" href="#lotto-${esc(e.id)}">Apri genealogia completa</a></div>${lp?`<div class="small" style="margin-top:4px">${provShort(lp.G)}</div>`:''}</div>`; }).join('')}</section>`:''}
+   ${conf.length?`<section class="panel" style="margin-bottom:12px"><h3 style="margin-top:0">Confluito in altri vini</h3><ul style="margin:0;padding-left:18px">${conf.map(x=>`<li><a href="#vino-${esc(x.w.id)}" data-vtab="genealogia">${tipoDot(x.w.id)} ${esc(vName(x.w.id))}</a>${x.L>1e-6?' · '+hL(x.L):''}${x.d?' · '+fd(x.d):''}</li>`).join('')}</ul></section>`:''}`;
 }
 function originAnalisi(id){
   const certSrc=certFonti(id).map(f=>f.sv); const out='';
