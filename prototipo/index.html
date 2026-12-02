@@ -608,6 +608,12 @@ table.an{width:auto;min-width:0}.tbl-wrap:has(>table.an){width:fit-content;max-w
 .inv-el{margin-top:10px}.inv-ban{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 14px;margin:0 0 10px;border-radius:10px;background:#E6F0F8;border:2px solid var(--c2);border-left-width:8px;color:var(--ink);text-decoration:none;font-size:.98rem;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.08)}.inv-ban:hover{filter:brightness(.97)}.inv-ban .inv-ic{flex:0 0 auto;width:20px;height:20px;margin-right:8px;vertical-align:-4px}.inv-ban.warn{background:#FFF3C4;border-color:#C9A227}.inv-ban.scad{background:#FBE0E0;border-color:#B3261E}.inv-ban-go{white-space:nowrap;font-weight:600;color:var(--accent)}.inv-map svg.map{max-height:62vh}.warn-t{color:var(--warn)}
 .doc-l{white-space:nowrap;font-size:.88rem}
 .imb-bar .imb-s{flex:0 1 200px}.imb-exp{margin:6px 0 8px;align-items:center}table.imb-tbl th.ck,table.imb-tbl td.ck{width:32px;text-align:center}table.imb-tbl tr.sel td{background:var(--surface-2)}
+.anl-tbl td.anl-v{white-space:nowrap}.anl-tbl th{white-space:normal;vertical-align:bottom}.anl-tbl th.r{max-width:110px}.anl-tbl td.anl-n{white-space:nowrap}.anl-tbl tbody tr{cursor:pointer}.anl-tbl tbody tr:hover td{background:var(--surface-2)}.anl-tbl th.ck,.anl-tbl td.ck{width:32px;text-align:center}.anl-tbl tr.sel td{background:var(--surface-2)}
+@media (max-width:760px){table.anl-tbl thead{display:none}table.anl-tbl,table.anl-tbl tbody{display:block}table.anl-tbl tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:10px 8px 10px 34px;border-bottom:1px solid var(--line);position:relative}
+ table.anl-tbl td{display:block;border:0;padding:0;text-align:left!important;min-width:0}table.anl-tbl td.ck{position:absolute;left:6px;top:12px;width:auto}table.anl-tbl td.anl-n{white-space:normal}
+ table.anl-tbl td[data-l]::before{content:attr(data-l);display:block;font-size:.72rem;color:var(--muted);letter-spacing:.02em}
+ table.anl-tbl td.anl-v{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--line);font-weight:700;font-size:.9rem}table.anl-tbl td.anl-v::before{display:inline;font-weight:400;font-size:.8rem;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ table.anl-tbl td.anl-v:empty{display:none}table.anl-tbl td:last-child{grid-column:1/3}table.anl-tbl td:last-child:empty{display:none}}
 .rg-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}.rg-bar .rg-q{flex:1 1 260px}.rg-bar .rg-d{flex:0 1 160px}
 .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}.vp-loc{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.vp-loc .chip{cursor:pointer;font:inherit;font-size:13px}.vp-loc .chip.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}.vp-q{max-width:320px;margin-bottom:4px}
 .vp-g{padding:6px 0;border-top:1px solid var(--line)}.vp-gh{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.9rem}
@@ -637,7 +643,7 @@ table.an{width:auto;min-width:0}.tbl-wrap:has(>table.an){width:fit-content;max-w
 <header class="top"><div class="in">
   <div class="brand"><h1>Cantina Pratica</h1><small>Prototipo v0.4</small></div>
   <nav id="nav">
-    <a href="#vasche">Vasche</a><a href="#vendemmia">Vendemmia</a><a href="#lavori">Lavori</a><a href="#vini">Vini</a><a href="#inventario">Inventario</a><a href="#imbottigliamenti">Imbottigliamenti</a><a href="#lieviti" id="nav-liev" style="display:none">Sui lieviti</a><a href="#registro">Registro</a><a href="#dati">Dati</a>
+    <a href="#vasche">Vasche</a><a href="#vendemmia">Vendemmia</a><a href="#lavori">Lavori</a><a href="#vini">Vini</a><a href="#analisi">Analisi</a><a href="#inventario">Inventario</a><a href="#imbottigliamenti">Imbottigliamenti</a><a href="#lieviti" id="nav-liev" style="display:none">Sui lieviti</a><a href="#registro">Registro</a><a href="#dati">Dati</a>
   </nav>
   <span class="note-proto">Dati salvati solo in questo browser</span>
 </div></header>
@@ -1465,7 +1471,7 @@ function route(){
   { const nl=$('#nav-liev'); if(nl) nl.style.display=spuOn()?'':'none'; }
   const base = h==='operatore'||h.startsWith('inv-')?'lavori':h==='locali'||h==='prodotti'?'dati':h.startsWith('vino-')?'vini':h.startsWith('scheda-')?'vini':h.startsWith('gen-')?'vasche':h.startsWith('lotto-')?((S.eventi.find(x=>x.id===h.slice(6))||{}).tiraggio?'lieviti':'imbottigliamenti'):h;
   /* la selezione dei lotti vale solo finché resti nella pagina; i filtri restano finché l'app è aperta */
-  if(h!=='imbottigliamenti'&&UI.imbSel) UI.imbSel.clear();
+  if(h!=='imbottigliamenti'&&UI.imbSel) UI.imbSel.clear(); if(h!=='analisi'&&UI.anlSel) UI.anlSel.clear();
   $$('#nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+base?'page':'false'));
   const app = $('#app');
   if(h.startsWith('vino-')) return viewVino(app,h.slice(5));
@@ -1473,7 +1479,7 @@ function route(){
   if(h.startsWith('scheda-')) return viewScheda(app,h.slice(7));
   if(h.startsWith('lotto-')) return viewLotto(app,h.slice(6));
   if(h.startsWith('inv-')) return viewInvLav(app,h.slice(4));
-  ({operatore:viewOperatore,prodotti:viewProdotti,locali:viewLocali,vasche:viewVasche,vendemmia:viewVendemmia,lavori:viewLavori,vini:viewVini,inventario:viewInventario,imbottigliamenti:viewImb,lieviti:viewLieviti,registro:viewRegistro,dati:viewDati}[h]||viewVasche)(app);
+  ({operatore:viewOperatore,prodotti:viewProdotti,locali:viewLocali,vasche:viewVasche,vendemmia:viewVendemmia,lavori:viewLavori,vini:viewVini,analisi:viewAnalisiTutte,inventario:viewInventario,imbottigliamenti:viewImb,lieviti:viewLieviti,registro:viewRegistro,dati:viewDati}[h]||viewVasche)(app);
 }
 window.addEventListener('hashchange',e=>{ const da=(e.oldURL||'').split('#')[1]||'', a=(location.hash||'').slice(1); if(a==='locali'&&da!=='locali'){ UI.locAperti=new Set(); UI.locOpen=null; UI.archOpen=null; }
   const inVini=h=>h==='vini'||h.startsWith('vino-'); if(inVini(da)&&!inVini(a)) UI.vf={}; if(da==='inventario'&&a!=='inventario') UI.vfInv={}; route(); if(da!==a) window.scrollTo(0,0); });
@@ -4693,7 +4699,7 @@ function viewImb(app){
     $('#ib-x',app).hidden=!nF2();
     const tuttiSel=list.length&&list.every(e=>SEL.has(e.id));
     $('#ib-t',app).innerHTML=`<table class="imb-tbl"><thead><tr><th class="ck"><input type="checkbox" id="ib-all" ${tuttiSel?'checked':''} aria-label="Seleziona tutti quelli visibili"></th><th>Data</th><th>Lotto</th><th>Vino</th><th>Vasca</th><th class="r">Quantità</th><th>Formato</th><th class="r">Pezzi</th><th>Provenienza</th></tr></thead><tbody>
-     ${list.map(e=>{const lp=lottoProv(e); const fut=e.data>today(); return `<tr class="${SEL.has(e.id)?'sel':''}"><td class="ck"><input type="checkbox" data-isel="${e.id}" ${SEL.has(e.id)?'checked':''} aria-label="Seleziona ${esc(e.lotto||'lotto')}"></td><td>${fd(e.data)}${fut?' <span class="chip prog">Programmata</span>':''}</td><td><a href="#lotto-${e.id}"><b>${esc(e.lotto||'—')}</b></a></td><td>${lp?tipoDot(lp.info.vino)+' '+esc(vName(lp.info.vino)):'—'}</td><td>${esc(vlab(e.vasca))}</td><td class="r">${hL(e.L)}</td><td>${fmtDi(e)||'—'}</td><td class="r">${e.formato?nf(bott(e),0)+(e.bottiglieManuali?'':' <span class="muted">calc.</span>'):'—'}</td><td class="small">${lp?provShort(lp.G):'<span class="muted">—</span>'}</td></tr>`}).join('')||`<tr><td colspan="9" class="empty">${tutti.length?'Nessun imbottigliamento con questi filtri.':'Nessun imbottigliamento registrato.'}</td></tr>`}
+     ${list.map(e=>{const lp=lottoProv(e); const fut=e.data>today(); return `<tr class="${SEL.has(e.id)?'sel':''}"><td class="ck"><input type="checkbox" data-isel="${e.id}" ${SEL.has(e.id)?'checked':''} aria-label="Seleziona ${esc(e.lotto||'lotto')}"></td><td>${fd(e.data)}${fut?' <span class="chip prog">Programmata</span>':''}</td><td><a href="#lotto-${e.id}"><b>${esc(e.lotto||'—')}</b></a></td><td>${lp?`<a href="#vino-${esc(lp.info.vino)}">${tipoDot(lp.info.vino)} ${esc(vName(lp.info.vino))}</a>`:'—'}</td><td>${esc(vlab(e.vasca))}</td><td class="r">${hL(e.L)}</td><td>${fmtDi(e)||'—'}</td><td class="r">${e.formato?nf(bott(e),0)+(e.bottiglieManuali?'':' <span class="muted">calc.</span>'):'—'}</td><td class="small">${lp?provShort(lp.G):'<span class="muted">—</span>'}</td></tr>`}).join('')||`<tr><td colspan="9" class="empty">${tutti.length?'Nessun imbottigliamento con questi filtri.':'Nessun imbottigliamento registrato.'}</td></tr>`}
      </tbody>${list.length?`<tfoot><tr><td></td><td colspan="4"><b>Totale</b></td><td class="r"><b>${hL(totL)}</b></td><td></td><td class="r"><b>${nf(list.reduce((a,e)=>a+(e.formato?bott(e):0),0),0)}</b></td><td></td></tr></tfoot>`:''}</table>`;
     $$('[data-isel]',app).forEach(c=>c.onchange=()=>{ c.checked?SEL.add(c.dataset.isel):SEL.delete(c.dataset.isel); draw(); });
     $('#ib-all',app).onchange=e=>{ list.forEach(x=>e.target.checked?SEL.add(x.id):SEL.delete(x.id)); draw(); };
@@ -4709,6 +4715,99 @@ function viewImb(app){
   $('#ni',app).onclick=()=>formImbottigliamento({});
   draw();
 }
+/* ===================== Analisi: tutte le analisi della cantina, dalla più recente ===================== */
+const anlLab=a=>String(a.lab||'').trim();
+/* i parametri in colonna: i più usati nelle analisi mostrate (al massimo 6), nell'ordine dei parametri */
+function anlCols(list){ const n={}; list.forEach(a=>Object.keys(a.valori||{}).forEach(k=>{ if(fmtVal(a.valori[k])) n[k]=(n[k]||0)+1; }));
+  const ord=anParams(list); return ord.filter(k=>n[k]).sort((a,b)=>n[b]-n[a]||ord.indexOf(a)-ord.indexOf(b)).slice(0,6).sort((a,b)=>ord.indexOf(a)-ord.indexOf(b)); }
+function viewAnalisiTutte(app){
+  const F=UI.anlF=UI.anlF||{q:'',dal:'',al:'',vino:'',lab:'',doc:false}; const SEL=UI.anlSel=UI.anlSel||new Set();
+  const tutte=S.analisi.filter(a=>a&&a.vino).slice().sort((a,b)=>a.data<b.data?1:a.data>b.data?-1:0);
+  const vini=[...new Set(tutte.map(a=>a.vino))].filter(v=>vino(v)).sort((a,b)=>vName(a).localeCompare(vName(b),'it'));
+  const labs=[...new Set(tutte.map(anlLab).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'it'));
+  const ds=tutte.map(a=>a.data).filter(Boolean).sort(), t3=new Date(today()+'T12:00:00'); t3.setMonth(t3.getMonth()-3);
+  const y=today().slice(0,4), annIn=today().slice(5)>='08-01'?y+'-08-01':(+y-1)+'-08-01';
+  const per=ds.length?[['m3','Ultimi 3 mesi',t3.toISOString().slice(0,10),''],['ann','Da inizio annata',annIn,''],['tut','Tutte','','']]:[];
+  const filtra=()=>{ const ws=F.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return tutte.filter(a=>(!F.dal||a.data>=F.dal)&&(!F.al||a.data<=F.al)&&(!F.vino||a.vino===F.vino)&&(!F.lab||anlLab(a)===F.lab)&&(!F.doc||a.doc)&&
+      (!ws.length||ws.every(w=>[vName(a.vino),anAmbitoTxt(a),anVasche(a).map(c=>vlab(c)+' '+vlabS(c)).join(' '),anlLab(a),a.note||'',a.fonte||''].join(' ').toLowerCase().includes(w)))); };
+  const nF=()=>[F.q.trim(),F.dal,F.al,F.vino,F.lab,F.doc].filter(Boolean).length;
+  const filtroTxt=()=>[F.q.trim()?'«'+F.q.trim()+'»':'',F.dal?'dal '+fd(F.dal):'',F.al?'al '+fd(F.al):'',F.vino?vName(F.vino):'',F.lab?'Lab. '+F.lab:'',F.doc?'con referto':''].filter(Boolean).join(' · ');
+  app.innerHTML=`<div class="spread"><h2>Analisi</h2></div>
+  <div class="panel"><p class="hint">Tutte le analisi della cantina, dalla più recente, compresi i vini già imbottigliati o finiti. Tocca una riga per vederla intera.</p>
+   <details class="inv-filtri" ${nF()||!matchMedia('(max-width: 699px)').matches?'open':''}><summary class="btn sm">Filtri${nF()?' ('+nF()+')':''}</summary>
+   <div class="rg-bar imb-bar"><label class="f rg-q">Cerca<input type="search" id="al-q" value="${esc(F.q)}" placeholder="vino, vasca, laboratorio, note…" autocomplete="off"></label>
+     <label class="f rg-d">Dal<input type="date" id="al-dal" data-free value="${esc(F.dal)}"></label><label class="f rg-d">Al<input type="date" id="al-al" data-free value="${esc(F.al)}"></label>
+     <label class="f imb-s">Vino<select id="al-v"><option value="">tutti</option>${vini.map(v=>`<option value="${esc(v)}" ${F.vino===v?'selected':''}>${esc(vName(v))}${vinoTot(v).L<1e-6?' (0 hL)':''}</option>`).join('')}</select></label>
+     ${labs.length?`<label class="f imb-s">Laboratorio<select id="al-l"><option value="">tutti</option>${labs.map(l=>`<option ${F.lab===l?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`:''}
+     <label class="row small" style="gap:6px;align-self:end;padding-bottom:8px"><input type="checkbox" id="al-doc" ${F.doc?'checked':''}> Solo con referto</label>
+     <button type="button" class="btn sm ghost" id="al-x" hidden>Togli i filtri</button></div></details>
+   <div id="al-per" style="margin-top:8px"></div>
+   <div class="spread imb-exp"><span class="small muted" id="al-n"></span><span class="row" style="gap:6px"><button class="btn sm" id="al-xls">Scarica Excel</button><button class="btn sm" id="al-pdf">PDF</button></span></div>
+   <div class="tbl-wrap" id="al-t"></div></div>`;
+  const draw=()=>{ const list=filtra(); [...SEL].forEach(id=>{ if(!tutte.some(a=>a.id===id)) SEL.delete(id); });
+    const selV=list.filter(a=>SEL.has(a.id)), exp=selV.length?selV:list, cols=anlCols(list);
+    $('#al-per',app).innerHTML=`<div class="an-per" role="group" aria-label="Periodo">${per.map(([k,l,d,a])=>`<button type="button" class="chip${(F.dal===d&&F.al===a&&(k!=='tut'||!F.dal))?' on':''}" data-alper="${k}">${esc(l)}</button>`).join('')}</div>`;
+    $$('[data-alper]',app).forEach(x=>x.onclick=()=>{ const q=per.find(p=>p[0]===x.dataset.alper); F.dal=q[2]; F.al=q[3]; $('#al-dal',app).value=F.dal; $('#al-al',app).value=F.al; draw(); });
+    $('#al-n',app).innerHTML=`${list.length===tutte.length?list.length+' analisi':list.length+' su '+tutte.length+' analisi'}${selV.length?` · <b>${selV.length} selezionat${selV.length===1?'a':'e'}</b> · <button type="button" class="lnk" id="al-sx">deseleziona</button>`:''}`;
+    $('#al-xls',app).textContent=selV.length?`Scarica Excel (${selV.length})`:'Scarica Excel'; $('#al-pdf',app).textContent=selV.length?`PDF (${selV.length})`:'PDF';
+    $('#al-xls',app).disabled=$('#al-pdf',app).disabled=!exp.length; $('#al-x',app).hidden=!nF();
+    const tuttiSel=list.length&&list.every(a=>SEL.has(a.id));
+    $('#al-t',app).innerHTML=`<table class="anl-tbl"><thead><tr><th class="ck"><input type="checkbox" id="al-all" ${tuttiSel?'checked':''} aria-label="Seleziona tutte quelle visibili"></th><th>Data</th><th>Vino</th><th>Riferita a</th><th>Laboratorio</th>${cols.map(k=>`<th class="r">${esc(k)}${anUdm(k)?`<br><span class="an-u">${esc(anUdm(k))}</span>`:''}</th>`).join('')}<th></th></tr></thead><tbody>
+     ${list.map(a=>`<tr class="${SEL.has(a.id)?'sel':''}" data-anl="${a.id}"><td class="ck"><input type="checkbox" data-alsel="${a.id}" ${SEL.has(a.id)?'checked':''} aria-label="Seleziona"></td>
+       <td class="anl-h" data-l="Data"><b>${fd(a.data)}</b>${a.stimata?' <span class="chip warn">stimata</span>':''}</td>
+       <td class="anl-h anl-n" data-l="Vino"><a href="#vino-${esc(a.vino)}" data-vtab="analisi">${tipoDot(a.vino)} ${esc(vName(a.vino))}</a>${vinoTot(a.vino).L<1e-6?' <span class="muted small">· 0 hL</span>':''}</td>
+       <td class="anl-m small" data-l="Riferita a">${esc(anAmbitoTxt(a))}</td><td class="anl-m small" data-l="Laboratorio">${esc(anlLab(a))||'<span class="muted">—</span>'}</td>
+       ${cols.map(k=>{ const v=anVal(a,k); return `<td class="r anl-v" data-l="${esc(k)}">${v?((a.valori[k]||{}).fl?`<span class="an-fl">${v} !</span>`:v):''}</td>`; }).join('')}
+       <td class="anl-m">${docHTML(a,true)}</td></tr>`).join('')||`<tr><td colspan="${6+cols.length}" class="empty">${tutte.length?'Nessuna analisi con questi filtri.':'Nessuna analisi registrata.'}</td></tr>`}</tbody></table>`;
+    $$('[data-alsel]',app).forEach(c=>{ c.onclick=e=>e.stopPropagation(); c.onchange=()=>{ c.checked?SEL.add(c.dataset.alsel):SEL.delete(c.dataset.alsel); draw(); }; });
+    $$('[data-anl]',app).forEach(r=>r.onclick=e=>{ if(e.target.closest('a,button,input,label')) return; anlDettaglio(r.dataset.anl,()=>viewAnalisiTutte(app)); });
+    $('#al-all',app).onchange=e=>{ list.forEach(x=>e.target.checked?SEL.add(x.id):SEL.delete(x.id)); draw(); };
+    { const x=$('#al-sx',app); if(x) x.onclick=()=>{ SEL.clear(); draw(); }; }
+    $('#al-xls',app).onclick=()=>anlXLSX(exp,selV.length?'analisi selezionate':filtroTxt());
+    $('#al-pdf',app).onclick=()=>anlPDF(exp,selV.length?'analisi selezionate':filtroTxt()); };
+  let tm=null; $('#al-q',app).oninput=e=>{ F.q=e.target.value; clearTimeout(tm); tm=setTimeout(draw,200); };
+  $('#al-dal',app).onchange=e=>{ F.dal=e.target.value; draw(); }; $('#al-al',app).onchange=e=>{ F.al=e.target.value; draw(); };
+  $('#al-v',app).onchange=e=>{ F.vino=e.target.value; draw(); }; { const l=$('#al-l',app); if(l) l.onchange=e=>{ F.lab=e.target.value; draw(); }; }
+  $('#al-doc',app).onchange=e=>{ F.doc=e.target.checked; draw(); };
+  $('#al-x',app).onclick=()=>{ Object.assign(F,{q:'',dal:'',al:'',vino:'',lab:'',doc:false}); viewAnalisiTutte(app); };
+  draw();
+}
+/* un'analisi intera, con «Correggi» e il collegamento al vino */
+function anlDettaglio(id,poi){ const a=S.analisi.find(x=>x.id===id); if(!a) return; const ps=anParams([a]);
+  modal('Analisi del '+fd(a.data),`<p style="margin-top:0"><a href="#vino-${esc(a.vino)}" data-vtab="analisi" data-close>${tipoDot(a.vino)} <b>${esc(vName(a.vino))}</b></a> · ${esc(anAmbitoTxt(a))}${anlLab(a)?' · Lab. '+esc(anlLab(a)):''}${a.stimata?' <span class="chip warn">stimata</span>':''} ${docHTML(a)}</p>
+    <div class="an-card" style="border:0;padding:0"><dl>${ps.map(k=>{ const x=a.valori[k]; return `<div><dt>${esc(k)}${anUdm(k)?` <span class="an-u">${esc(anUdm(k))}</span>`:''}</dt><dd>${x&&x.fl?`<span class="an-fl">${fmtVal(x)} !</span>`:fmtVal(x)}</dd></div>`; }).join('')||'<div class="muted small">Nessun valore.</div>'}</dl></div>
+    ${a.note?`<div class="small" style="margin-top:10px;white-space:pre-wrap">${esc(a.note)}</div>`:''}
+    <div class="foot"><button class="btn" data-close>Chiudi</button><button class="btn" id="ad-v">Apri il vino</button><button class="btn pri" id="ad-c">Correggi</button></div>`,(b,close)=>{
+    $('#ad-v',b).onclick=()=>{ close(); UI.vinoTab='analisi'; UI.keepTab=true; location.hash='vino-'+a.vino; };
+    $('#ad-c',b).onclick=()=>{ close(); formAnalisi(a.vino,a.id); }; }); }
+/* link a un vino che apre direttamente una sua scheda (es. Analisi) */
+document.addEventListener('click',e=>{ const l=e.target.closest&&e.target.closest('a[data-vtab]'); if(!l) return; UI.vinoTab=l.dataset.vtab; UI.keepTab=true;
+  if(l.hasAttribute('data-close')) document.querySelectorAll('.ov').forEach(o=>o.remove()), document.body.style.overflow=''; },true);
+/* esportazione: una riga per analisi, tutti i parametri usati in colonna */
+function anlExp(list){ const an=list.slice().sort((a,b)=>a.data<b.data?1:-1), ps=anParams(an);
+  const cols=[{h:'Data',w:11},{h:'Vino',w:30},{h:'Annata',w:8,num:0},{h:'Riferita a',w:22},{h:'Laboratorio',w:18},...ps.map(k=>({h:k+(anUdm(k)?' ('+anUdm(k)+')':''),w:Math.max(10,Math.min(18,k.length+4)),num:2})),{h:'Note',w:40}];
+  const righe=an.map(a=>{ const w=vino(a.vino)||{}; return [fd(a.data),vName(a.vino),w.annata?(+w.annata||w.annata):'',anAmbitoTxt(a),anlLab(a),...ps.map(k=>{ const v=(a.valori||{})[k]; const x=v&&typeof v==='object'?v.v:v; return v&&typeof v==='object'&&v.lod?anVal(a,k):(typeof x==='number'?x:(x==null?'':String(x))); }),a.note||'']; });
+  return {an,ps,cols,righe}; }
+function anlXLSX(list,filtri){ if(!list.length) return toast('Nessuna analisi da esportare'); const {cols,righe}=anlExp(list);
+  scaricaBlob(xlsxBlob([{nome:'Analisi',titolo:`${azNome()} · Analisi${filtri?' · '+filtri:''} · esportato il ${fd(today())}`,cols,righe}]),nomeFile('Analisi '+today())+'.xlsx'); }
+async function anlPDF(list,filtri){ if(!list.length) return toast('Nessuna analisi da esportare'); let J; try{ J=await loadJsPDF(); }catch(e){ return toast('Non riesco a caricare il generatore PDF: controlla la connessione'); }
+  const {an}=anlExp(list), ps=anlCols(an).length?anParams(an):[], T=pdfTxt;
+  const doc=new J({unit:'mm',format:'a4',orientation:'landscape'}), W=297, M=12; let y=14;
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(110); doc.text(T(azNome().toUpperCase()+' · ANALISI · stampato il '+fd(today())),M,y); doc.setTextColor(0); y+=7;
+  doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.text(T('Analisi'),M,y); y+=5.5;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.text(T(`${an.length} analisi${filtri?' · '+filtri:''}`),M,y); y+=3;
+  /* i parametri a gruppi, perché stiano in larghezza */
+  const PER=9; for(let i=0;i<Math.max(1,ps.length);i+=PER){ const g=ps.slice(i,i+PER); if(i>0){ doc.addPage(); y=14; }
+    doc.autoTable({startY:y,head:[[T('Data'),T('Vino'),T('Riferita a'),T('Lab.'),...g.map(k=>T(k+(anUdm(k)?'\n'+anUdm(k):'')))]],
+      body:an.map(a=>[fd(a.data),vName(a.vino),anAmbitoTxt(a),anlLab(a),...g.map(k=>{ const v=anVal(a,k); return v?v+((a.valori[k]||{}).fl?' !':''):''; })].map(x=>T(String(x)))),
+      margin:{left:M,right:M},styles:{fontSize:7.5,cellPadding:1.3,overflow:'linebreak'},headStyles:{fillColor:[120,25,45],textColor:255,fontStyle:'bold',fontSize:7.5},
+      columnStyles:{0:{cellWidth:18},1:{cellWidth:48},2:{cellWidth:30},3:{cellWidth:22},...Object.fromEntries(g.map((_,j)=>[j+4,{halign:'center'}]))},theme:'grid'}); y=doc.lastAutoTable.finalY+6; }
+  const nt=an.filter(a=>a.note); if(nt.length){ if(y>180){ doc.addPage(); y=14; } doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(120,25,45); doc.text(T('Note'),M,y); doc.setTextColor(0); y+=5;
+    nt.forEach(a=>{ doc.setFont('helvetica','bold'); doc.setFontSize(9); if(y>195){ doc.addPage(); y=14; } doc.text(T(fd(a.data)+' · '+vName(a.vino)),M,y); y+=4.2; doc.setFont('helvetica','normal');
+      String(a.note).split(/\r?\n/).flatMap(r=>doc.splitTextToSize(T(r),W-2*M)).forEach(r=>{ if(y>200){ doc.addPage(); y=14; } doc.text(r,M,y); y+=4.2; }); y+=2; }); }
+  const n=doc.getNumberOfPages(); for(let p=1;p<=n;p++){ doc.setPage(p); doc.setFontSize(7.5); doc.setTextColor(140); doc.text(T('Cantina Pratica · pagina '+p+' di '+n),W-M,204,{align:'right'}); }
+  pdfAnteprima(doc,'PDF analisi',nomeFile('Analisi '+today())+'.pdf'); }
 /* righe per Excel/PDF degli imbottigliamenti */
 function imbExpRighe(list){ return list.map(e=>{ const vid=(R.imb[e.id]||{}).vino||e.vino||'', w=vino(vid)||{}, lp=lottoProv(e), cdv=vinoCDV(vid);
   return [fd(e.data),e.lotto||'',vid?vName(vid):'',cdv[0],cdv[1],w.annata?(+w.annata||w.annata):'',locNome(locAt(e.vasca,e.data)),vlabS(e.vasca),+((e.L||0)/100).toFixed(2),e.formato?confTipo(e):'',e.formato?+e.formato:'',e.formato?bott(e):'',lp?h2tTxt(provShort(lp.G)):'']; }); }
@@ -4845,6 +4944,7 @@ function viewLotto(app,id){
     :e.stato==='annullato'?`<div class="box warn" style="color:var(--ink)"><b>Lotto annullato</b>${e.annullatoIl?' il '+fd(e.annullatoIl.slice(0,10)):''}${e.motivo?': '+esc(e.motivo):''}. Non entra nelle giacenze.</div>`:'';
   const head=`<div><a href="#${e.tiraggio?'lieviti':'imbottigliamenti'}" class="small">← ${e.tiraggio?'Sui lieviti':'Imbottigliamenti'}</a></div>${avv}
   <div class="panel"><div class="spread"><div><h2 style="font-size:1.7rem">${e.lotto?(e.tiraggio?'Lotto di tiraggio':'Lotto')+' '+esc(e.lotto):'Imbottigliamento senza lotto'}</h2>
+   ${(()=>{ const vid=(lp&&lp.info.vino)||(R.imb[e.id]||{}).vino||e.vino; return vid&&vino(vid)?`<div style="margin:2px 0 4px">Vino: <a href="#vino-${esc(vid)}" data-vtab="vasche">${tipoDot(vid)} <b>${esc(vName(vid))}</b></a> · <a href="#vino-${esc(vid)}" data-vtab="analisi">Analisi${S.analisi.some(x=>x.vino===vid)?' ('+S.analisi.filter(x=>x.vino===vid).length+')':''}</a></div>`:''; })()}
    <div class="muted">${fd(e.data)} · ${esc(vnome(e.vasca))} · ${hL(e.L)}${e.formato?` · ${fmtTxt(e)} · ${nf(bott(e),0)} ${pezzi(e,bott(e))}${e.bottiglieManuali?'':' (calcolati)'}`:''}${e.svuota?(()=>{ const dc=(RA.diffCalc||{})[e.id+'_imb']; return ` · <b>vasca svuotata</b>${dc&&Math.abs(dc.calc)>0.5?(dc.calc>0?` · differenza ${nf(dc.calc,1)} L: ${esc(DIFF[e.diffTipo]||'—')}${e.diffTipo==='recupero'&&e.feccDest?' in '+esc(vnome(e.feccDest)):''}`:` · ${nf(-dc.calc,1)} L in più del teorico`):''}`; })():''}${e.isobarico?` · isobarico${e.menzione?' · '+esc(e.menzione):''}${e.dosaggio!=null?' (dosaggio '+nf(e.dosaggio,1)+' g/L)':''}`:''}</div></div>
    <div class="row">${lp&&lp.info.pronto?'<span class="chip pronto">Vino pronto all\'imbottigliamento</span>':''}${e.stato&&e.stato!=='attivo'?'':`<button class="btn sm" id="lcorr">Correggi</button>`}</div></div>${(e.inLinea||[]).length||e.perditaL?`<p class="small" style="margin:6px 0 0">${(e.inLinea||[]).length?`<b>In linea:</b> ${esc(ilElenco(e.inLinea))}`:''}${e.perditaL&&!e.svuota?`${(e.inLinea||[]).length?' · ':''}perdita nei filtri ${nf(e.perditaL,1)} L`:''}</p>`:''}${!e.tiraggio&&(e.aggiunte||[]).length?`<p class="small" style="margin:4px 0 0"><b>Prodotti in linea:</b> ${aggLine(e.aggiunte).replace(/^Aggiunte: /,'')}</p>`:''}${e.note?`<p class="nt muted small">${esc(e.note)}</p>`:''}</div>${e.tiraggio?lievPanel(e):''}`;
   if(!lp){ app.innerHTML=head+`<div class="panel empty">${e.stato==='rettificato'?'La provenienza si vede nella versione attuale del lotto.':e.stato==='annullato'?'Il lotto è annullato: nessuna provenienza da mostrare.':e.data>asOf()?'Imbottigliamento programmato: la provenienza sarà disponibile da quella data.':'Provenienza non disponibile.'}</div>`;  lievBind(app,e); }
@@ -7162,6 +7262,7 @@ route();
     vendemmia:'<circle cx="9" cy="10" r="2.6"/><circle cx="15" cy="10" r="2.6"/><circle cx="12" cy="14.5" r="2.6"/><circle cx="9" cy="19" r="2.2"/><circle cx="15" cy="19" r="2.2"/><path d="M12 7.4V3.5M12 5c1.5-1.6 3.4-1.8 5-1"/>',
     vini:'<path d="M8 3h8l-.6 6.2a3.4 3.4 0 0 1-6.8 0z"/><path d="M12 12.6V20M8.5 20.5h7"/>',
     inventario:'<path d="M12 3v18M7 6h10M6 10h12M6 14h12M7 18h10"/>',
+    analisi:'<path d="M9 3h6M10 3v6.5L5 18a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3L14 9.5V3"/><path d="M7.5 15h9"/>',
     lieviti:'<path d="M3 13.5h11.5l2.5-1.5h3a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1h-3l-2.5-1.5" /><path d="M3 11.5h11.5M3 15.5h11.5"/><circle cx="6.5" cy="17.8" r=".9"/><circle cx="9.5" cy="18.2" r=".7"/>',
     imbottigliamenti:'<path d="M10 3h4v4l1.5 2.5V20a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V9.5L10 7z"/><path d="M8.5 13h7"/>',
     registro:'<path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/>',
