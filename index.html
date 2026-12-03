@@ -377,6 +377,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 .gauge i{border-radius:99px;transition:width .5s var(--ease)}
 .ui-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 @media (max-width:760px){.ui-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ui-kpi[data-kpi]{font:inherit;color:inherit;text-align:left;cursor:pointer}.ui-kpi[data-kpi]:hover{border-color:var(--accent)}.ui-kpi[data-kpi]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.kpi-go{color:var(--muted);font-weight:700}
+.kpi-l{list-style:none;margin:0;padding:0}.kpi-l li{border-top:1px solid var(--line);padding:9px 0}.kpi-l li:first-child{border-top:0}.kpi-l .kpi-v{font-weight:700}
 .ui-kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;display:flex;flex-direction:column;gap:2px;box-shadow:var(--shadow-1)}
 .ui-kpi b{font:600 1.55rem var(--f-display);font-variant-numeric:tabular-nums;line-height:1.1}
 .ui-kpi span{color:var(--muted);font-size:.8rem;font-weight:600}
@@ -1166,6 +1168,28 @@ const addDays=(d,n)=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()+Nu
 const daysBetween=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
 function impTxt(imp,ref){ ref=ref||asOf(); const d=daysBetween(ref,imp.scad); return `${esc(imp.lav)} dal ${fd(imp.inizio)}, prevista fino al ${fd(imp.scad)} · ${d>0?'mancano '+d+' giorn'+(d===1?'o':'i'):d===0?'scade oggi':'<b>scaduta da '+(-d)+' giorn'+(d===-1?'o':'i')+'</b>'}`; }
 const impScaduta=(imp,ref)=>daysBetween(ref||asOf(),imp.scad)<0;
+/* da quando una vasca è segnata «vino pronto»: l'ultima registrazione che l'ha messa pronta */
+function prontoDal(c){ let d=''; attivi(S.eventi).forEach(e=>{ if(e.data>asOf()) return;
+  if((e.tipo==='stato'&&e.vasca===c&&e.pronto)||(e.tipo==='lavorazione'&&e.pronto&&(Array.isArray(e.pronto)?e.pronto.includes(c):(e.vasche||[]).includes(c)))) if(e.data>d) d=e.data; }); return d; }
+/* imbottigliamento programmato (lavoro aperto) per una vasca */
+function imbProgr(c){ return (S.lavori||[]).filter(l=>l.tipo==='Imbottigliamento'&&['dafare','incorso','eseguito'].includes(l.stato)&&imbRighe(l).some(i=>i.vasca===c)).sort((a,b)=>(a.data||'9')<(b.data||'9')?-1:1)[0]; }
+/* elenco dietro i riquadri della mappa: vasche con vino pronto / in lavorazione nel locale */
+function kpiElenco(k,dep){ const V=VASCHE.filter(v=>v.dep===dep&&v.stato==='attivo'), st=R.st, loc=(LOCMAP[dep]||{}).nome||'';
+  const apri=c=>{ document.querySelectorAll('.ov').forEach(o=>o.remove()); document.body.style.overflow=''; UI.sel=c; if(VMAP[c]) UI.dep=VMAP[c].dep; viewVasche($('#app'));
+    setTimeout(()=>{ const sd=document.querySelector('#side'); if(sd) sd.scrollIntoView({behavior:'smooth',block:'start'}); },60); };
+  let righe;
+  if(k==='pronto'){ righe=V.filter(v=>st[v.code]&&st[v.code].vino&&st[v.code].pronto).map(v=>({c:v.code,d:prontoDal(v.code)})).sort((a,b)=>a.d<b.d?-1:1)
+      .map(({c,d})=>{ const s=st[c], l=imbProgr(c); return `<li><div class="spread"><button type="button" class="lnk kpi-v" data-kc="${esc(c)}">${esc(Vnome(c))}</button><span>${hL(s.L)}</span></div>
+        <div class="small">${tipoDot(s.vino)} <a href="#vino-${esc(s.vino)}" data-close>${esc(vName(s.vino))}</a>${d?' · pronto dal '+fd(d):''}</div>
+        ${l?`<div class="small" style="margin-top:3px"><span class="chip">imbottigliamento ${l.stato==='eseguito'?'fatto, da convalidare':'programmato'+(l.data?' il '+fd(l.data):'')}</span> <button type="button" class="lnk" data-kl="${esc(l.id)}">${esc(l.num||'')}</button></div>`:''}</li>`; }); }
+  else { righe=V.filter(v=>st[v.code]&&(st[v.code].imps||[]).length).map(v=>({c:v.code,ims:[...st[v.code].imps].sort((a,b)=>a.scad<b.scad?-1:1)})).sort((a,b)=>a.ims[0].scad<b.ims[0].scad?-1:1)
+      .map(({c,ims})=>{ const s=st[c]; return `<li><div class="spread"><button type="button" class="lnk kpi-v" data-kc="${esc(c)}">${esc(Vnome(c))}</button><span>${s.vino?hL(s.L):''}</span></div>
+        ${s.vino?`<div class="small">${tipoDot(s.vino)} <a href="#vino-${esc(s.vino)}" data-close>${esc(vName(s.vino))}</a></div>`:''}
+        ${ims.map(im=>{ const sc=impScaduta(im); return `<div class="small" style="margin-top:3px;${sc?'color:var(--danger)':''}">${sc?'<b>Da chiudere</b> · ':''}${impTxt(im)}</div>`; }).join('')}</li>`; }); }
+  modal(k==='pronto'?'Vino pronto da imbottigliare':'Vasche in lavorazione',`<p class="hint" style="margin-top:0">${loc?esc(loc)+' · ':''}${righe.length} ${righe.length===1?'vasca':'vasche'}. Tocca una vasca per aprire la sua scheda${k==='lav'?', da dove chiudi la lavorazione':''}.</p>
+    <ul class="kpi-l">${righe.join('')||'<li class="muted">Nessuna.</li>'}</ul><div class="foot"><button class="btn" data-close>Chiudi</button></div>`,(b,close)=>{
+    $$('[data-kc]',b).forEach(x=>x.onclick=()=>{ close(); apri(x.dataset.kc); });
+    $$('[data-kl]',b).forEach(x=>x.onclick=()=>{ close(); lavDettaglio(x.dataset.kl); }); }); }
 const anVasche = a=>a.ambito==='vasca'?(a.vasche&&a.vasche.length?a.vasche:(a.vasca?[a.vasca]:[])):[];
 const anAmbitoTxt = a=>a.ambito==='vasca'?anVasche(a).map(c=>Vnome(c)).join(', '):'Vino';
 /* nota automatica dei lavori: nella storia di vasche/partite/registro resta solo «Da lavoro L0001 · Arrivo vino».
@@ -7303,9 +7327,9 @@ route();
       const d=document.createElement('div'); d.className='ui-kpis';
       d.innerHTML=`<div class="ui-kpi"><span>Vino nel locale</span><b>${nfmt(tot)} hL</b><i><em style="width:${Math.min(100,tot/cap*100).toFixed(1)}%"></em></i></div>
       <div class="ui-kpi"><span>${cont} occupate</span><b>${occ.length} / ${V.length}</b><i><em style="width:${(occ.length/V.length*100).toFixed(1)}%"></em></i></div>
-      <div class="ui-kpi ok"><span>Vino pronto</span><b>${pronte}</b><i><em style="width:${occ.length?(pronte/occ.length*100).toFixed(1):0}%"></em></i></div>
-      <div class="ui-kpi warn"><span>In lavorazione</span><b>${imp}</b><i><em style="width:${occ.length?(imp/occ.length*100).toFixed(1):0}%"></em></i></div>`;
-      app.prepend(d);
+      <${pronte?'button type="button" data-kpi="pronto" title="Vedi le vasche con vino pronto"':'div'} class="ui-kpi ok"><span>Vino pronto${pronte?' <span class="kpi-go">›</span>':''}</span><b>${pronte}</b><i><em style="width:${occ.length?(pronte/occ.length*100).toFixed(1):0}%"></em></i></${pronte?'button':'div'}>
+      <${imp?'button type="button" data-kpi="lav" title="Vedi le vasche in lavorazione"':'div'} class="ui-kpi warn"><span>In lavorazione${imp?' <span class="kpi-go">›</span>':''}</span><b>${imp}</b><i><em style="width:${occ.length?(imp/occ.length*100).toFixed(1):0}%"></em></i></${imp?'button':'div'}>`;
+      app.prepend(d); d.querySelectorAll('[data-kpi]').forEach(x=>x.onclick=()=>kpiElenco(x.dataset.kpi,dep));
     }catch(e){}
   }
   new MutationObserver(kpis).observe(app,{childList:true});
