@@ -2282,11 +2282,18 @@ function prodPartiMap(l,p){ const su=prodSu(l,p); if(su.length<2||su.length>12) 
     const tot=vv.reduce((a,v)=>a+v,0); su.forEach((c,k)=>{ const x=man.n*vv[k]/tot; o[c]=nf(x,x<1?2:x<10?1:0)+(man.u?' '+man.u:''); }); return o; }
   if(p.dose==null||p.volMan) return null;
   su.forEach(c=>{ const v=prodVolRif(l,{...p,su:[c]},st); const q=v?qtaTeorica(p.dose,p.udm,v,p.prodotto):null; o[c]=q?q.split(' = ')[0].replace(/ di .*$/,''):null; }); return o; }
+/* quota di un prodotto «con la dose» per ogni vasca, in proporzione al vino che arriva in ciascuna; null se i volumi per vasca non si conoscono */
+function prodQuote(l,p,st,vol){ const su=prodSu(l,p); if(su.length<2||p.dose==null||/ in tutto$/.test(p.udm||'')) return null;
+  if(!st){ st={}; Object.entries(rifSt(l)).forEach(([c,x])=>st[c]={L:x.L}); }
+  const vv=su.map(c=>prodVolRif(l,{...p,su:[c],volMan:null},st)||0), tv=vv.reduce((a,v)=>a+v,0); if(!vv.every(v=>v>0)||!(tv>0)) return null;
+  const V=vol||p.volMan||tv, o={}; su.forEach((c,k)=>{ const q=qtaTeorica(p.dose,p.udm,V*vv[k]/tv,p.prodotto); o[c]=q?q.split(' = ')[0].replace(/ di .*$/,''):null; });
+  return su.every(c=>o[c])?o:null; }
 function prodRipart(l,p){ const su=prodSu(l,p); if(su.length<2||su.length>12||p.qtaTot||p.dose==null||/ in tutto$/.test(p.udm||'')||p.volMan) return '';
   const r=rifSt(l), st={}; Object.entries(r).forEach(([c,x])=>st[c]={L:x.L});
   const parti=su.map(c=>{ const v=prodVolRif(l,{...p,su:[c]},st); const q=v?qtaTeorica(p.dose,p.udm,v,p.prodotto):null; return q?`${vlab(c)} ${q.split(' = ')[0].replace(/ di .*$/,'')}`:null; });
   return parti.every(Boolean)?parti.join(' · '):''; }
 const lavVolBase = l=>l.volL||lavCodes(l).reduce((s,c)=>s+((rifSt(l)[c]||{}).L||0),0);
+const movLibera = m=>!(m.q==='tutto'||(m.q==='hL'&&m.L));
 const movQtaTxt = m=>m.q==='hL'&&m.L?hL(m.L):m.q==='tutto'?(/^P:/.test(m.da||'')?'il resto della partita':'tutto il contenuto'):'<span class="muted">da definire</span>';
 const movArr = a=>a==='?'?'<span class="chip warn">da concordare</span>':a?esc(vlab(a)):'<span class="muted">—</span>';
 /* l'ordine reale: dove si uniscono vini diversi e dove un vino si divide */
@@ -2601,7 +2608,7 @@ function formLavoro(ed,preset){
     const renderRows=()=>{ $('#w-rows',b).innerHTML=mv.map((m,i)=>`<div class="line mrow" data-i="${i}">
         <label class="f">${isArr()?'Partita':'Da'}<select class="m-da">${daOpt(m.da)}</select></label><span class="m-ar" aria-hidden="true">→</span>
         <label class="f">${isArr()?'In vasca':'A'}<select class="m-a">${vOpt(m.a,`<option value="?" ${m.a==='?'?'selected':''}>da concordare</option>`)}</select></label>
-        <label class="f">Quantità<select class="m-q"><option value="hL" ${m.q==='hL'?'selected':''}>hL indicati</option><option value="tutto" ${m.q==='tutto'?'selected':''}>${isArr()?'tutta la partita / il resto':'tutto il contenuto'}</option><option value="dadef" ${!m.q||m.q==='dadef'?'selected':''}>da definire</option></select></label>
+        <label class="f">Quantità<select class="m-q"><option value="hL" ${m.q==='hL'?'selected':''}>hL indicati</option><option value="tutto" ${m.q==='tutto'?'selected':''}>${isArr()?'tutta la partita / il resto':'tutto il contenuto'}</option><option value="dadef" ${!m.q||m.q==='dadef'?'selected':''}>la decide l'operatore</option></select></label>
         <label class="f m-Lw" ${m.q==='hL'?'':'hidden'}>hL<input class="m-L" inputmode="decimal" value="${m.L?nfIn(m.L/100,3):''}"></label>
         <button type="button" class="btn sm ghost m-x" aria-label="Togli il movimento ${i+1}">Togli</button></div>`).join('')||'<p class="muted small">Nessun movimento.</p>';
       $$('.mrow',b).forEach(r=>{ const m=mv[+r.dataset.i];
@@ -2663,7 +2670,7 @@ function formLavoro(ed,preset){
           [...new Set(mv.filter(m=>isCode(m.a)).map(m=>m.a))].forEach(c=>{ const s=st[c]||{}; if(s.vino&&s.L>1e-6) w.push(`${vlab(c)} contiene già ${vName(s.vino)} (${hL(s.L)}): il vino in arrivo si unisce a quello presente (assemblaggio).`); }); }
         oltreNominale(inn,st).forEach(x=>w.push(`${vlab(x.code)}: con questi arrivi va a ${hL(x.L1)} su ${hL(x.cap)} nominali.`));
         const nC=mv.filter(m=>m.a==='?').length, nD=mv.filter(m=>m.da&&(!m.q||m.q==='dadef')).length;
-        $('#w-mnote',b).innerHTML=[...movNote(mv).map(x=>`<div>${x}</div>`),...w.map(x=>`<div style="color:var(--warn)">${esc(x)}</div>`),nC?`<div class="muted">${nC} arriv${nC===1?'o':'i'} da concordare.</div>`:'',nD?`<div class="muted">${nD} quantità da definire.</div>`:''].join(''); }
+        $('#w-mnote',b).innerHTML=[...movNote(mv).map(x=>`<div>${x}</div>`),...w.map(x=>`<div style="color:var(--warn)">${esc(x)}</div>`),nC?`<div class="muted">${nC} arriv${nC===1?'o':'i'} da concordare.</div>`:'',nD?`<div class="muted">${nD===1?'1 movimento senza quantità: la scrive':nD+' movimenti senza quantità: le scrive'} l'operatore a lavoro fatto.</div>`:''].join(''); }
       /* prodotti */
       $$('.lprod2',b).forEach(d=>{ const p=prodDa(d); $('.p-ww',d).hidden=!im; const base=prodBase(L,p.quando);
         { const man=manDi(d); $$('.p-dm',d).forEach(x=>x.hidden=man); $$('.p-mm',d).forEach(x=>x.hidden=!man);
@@ -2679,7 +2686,13 @@ function formLavoro(ed,preset){
         { const dt=$('#w-data',b).value||today(), su=prodSu(L,{...p,su:d._su}), mvL=lavMov(L), dopo=mvL.length&&p.quando==='dopo';
           const totV=su.reduce((a,c)=>a+((st[c]||{}).L||0),0)||vol;
           so2Box(d,isSO2Prod(p.prodotto)&&p.dose!=null?so2Valuta(su.map(c=>({c,vino:vinoRicevente(c,st,mvL,dopo),add:so2MgL(p.prodotto,p.dose,p.udm,/ in tutto$/.test(p.udm)?(vol||totV):null)})),dt):null); }
-        $('.p-q',d).innerHTML=q?(x=>esc(x.q)+(x.pr?` <span class="muted small" style="font-weight:400">= ${esc(x.pr)}</span>`:''))(qtaParti(p.dose,p.udm,vol,p.prodotto))+(vol&&!/ in tutto$/.test(p.udm)?' <span class="muted small">su '+hL(vol)+'</span>':''):(p.dose!=null&&!vol?'<span class="muted small">volume da definire</span>':'—'); });
+        $('.p-q',d).innerHTML=q?(x=>esc(x.q)+(x.pr?` <span class="muted small" style="font-weight:400">= ${esc(x.pr)}</span>`:''))(qtaParti(p.dose,p.udm,vol,p.prodotto))+(vol&&!/ in tutto$/.test(p.udm)?' <span class="muted small">su '+hL(vol)+'</span>':'')+ripartTxt({...p,_su:d._su},vol):(p.dose!=null&&!vol?'<span class="muted small">volume da definire</span>':'—'); });
+      /* quota per vasca: dai volumi che arrivano in ciascuna; se non sono indicati la calcola l'operatore con la dose */
+      function ripartTxt(p,vol){ const su=prodSu(L,{...p,su:p._su}); if(su.length<2||!vol) return '';
+        const o=prodQuote(L,{...p,su:p._su},st,vol);
+        if(o){ const tv=su.reduce((t,c)=>t+(prodVolRif(L,{...p,su:[c],volMan:null},st)||0),0);
+          return `<div class="small" style="font-weight:400;margin-top:2px">Per vasca: ${su.map(c=>esc(vlab(c))+' <b>'+esc(o[c])+'</b>').join(' · ')}</div>${tv&&Math.abs(vol-tv)/tv>0.05?`<div class="small" style="font-weight:400;color:var(--warn)">Il volume da trattare (${hL(vol)}) è diverso da quello che arriva in queste vasche (${hL(tv)}): controlla.</div>`:''}`; }
+        return `<div class="small muted" style="font-weight:400;margin-top:2px">Non hai indicato quanto arriva in ${esc(elencoV(su))}: all'operatore compare la dose e la quota per vasca la calcola lui.</div>`; }
       $('#w-sovr',b).innerHTML=sovrHTML(lavCodes(L),ed&&ed.id); };
     $('#w-tipo',b).onchange=()=>{ if(!$$('.lprod2',b).length) seme(tipo()); upd(); };
     /* il nuovo prodotto parte con le stesse scelte dell'ultimo: prima/dopo il trasferimento e contenitori */
@@ -2716,7 +2729,7 @@ function formLavoro(ed,preset){
       const amb=[]; if(!bz){
         { const x0=ed&&lavori().find(z=>z.id===ed.id); if(x0&&['eseguito','noneseguito'].includes(x0.stato)) amb.push(`${(x0.esec&&x0.esec.da)||'L\'operatore'} ha già segnato il lavoro come ${x0.stato==='eseguito'?'fatto':'non fatto'}: quello che ha dichiarato si riferisce alla versione precedente.`); }
         mov.filter(r=>r.a==='?').forEach(r=>amb.push(isArr()?`Vasca da concordare per ${ptLab(r.da)}.`:`Arrivo da concordare per ${vlab(r.da)}.`));
-        const nd=mov.filter(r=>r.q==='dadef').length; if(nd) amb.push(`${nd} quantità da definire nei movimenti.`);
+        const nd=mov.filter(r=>r.q==='dadef').length; if(nd) amb.push(`${nd===1?'1 movimento':nd+' movimenti'} senza quantità: ${nd===1?'la scrive':'le scrive'} l'operatore a lavoro fatto.`);
         prodotti.forEach(p=>{ if(Array.isArray(p.su)&&!p.su.length) amb.push(`«${p.prodotto}»: nessun contenitore scelto.`); else if(p.dose!=null&&!p.volL&&!p.qtaTot&&!/ in tutto$/.test(p.udm)) amb.push(`«${p.prodotto}»: volume da trattare non definito, la quantità non si può calcolare.`); });
         if(!ass) amb.push('Nessuno è assegnato: il lavoro resta tra i «non assegnati».');
         else { if(av.est) amb.push(`${av.est} non ha accesso al gestionale: ${av.nomi.length?'a lui':'il lavoro non compare su nessun telefono,'} va comunicato a voce.`);
@@ -3217,10 +3230,15 @@ function opMovHTML(mv,st){ const gr=[]; mv.forEach(m=>{ let g=gr.find(x=>x.da===
     const tutto=g.mv.some(m=>m.q==='tutto'), dadef=g.mv.some(m=>!(m.q==='tutto'||(m.q==='hL'&&m.L))); const out=g.mv.reduce((a,m)=>a+(m.q==='hL'&&m.L?m.L:0),0);
     const resta=!part&&s0.vino&&!dadef?(tutto?`<b>${nome}</b> si svuota`:(s0.L-out<-1?`<span style="color:var(--warn)">Escono ${hL(out)} ma oggi ce ne sono ${hL(s0.L)}: senti il responsabile</span>`:`Restano nella ${nome}: <b>circa ${hL(Math.max(0,s0.L-out))}</b>`)):'';
     return `<div class="op-mv">${!part&&s0.vino?`<div class="op-src"><b>${nome}</b> · ${esc(vName(s0.vino))} · oggi <b>${hL(s0.L)}</b></div>`:part?'':`<div class="op-src"><b>${nome}</b> · <span class="muted">vuota oggi</span></div>`}
-     <ol class="op-list">${g.mv.map(m=>`<li>da <b>${esc(vlab(m.da))}</b> → ${m.a==='?'?'<b>da concordare</b>':'<b>'+esc(vlab(m.a))+'</b>'}: <b>${movQtaTxt(m)}</b></li>`).join('')}</ol>${resta?`<div class="small" style="margin:2px 0 8px">${resta}</div>`:''}</div>`; }).join(''); }
+     <ol class="op-list">${g.mv.map(m=>`<li>da <b>${esc(vlab(m.da))}</b> → ${m.a==='?'?'<b>da concordare</b>':'<b>'+esc(vlab(m.a))+'</b>'}${movLibera(m)?'':`: <b>${movQtaTxt(m)}</b>`}</li>`).join('')}</ol>${resta?`<div class="small" style="margin:2px 0 8px">${resta}</div>`:''}</div>`; }).join(''); }
 /* prodotti raggruppati per vasca: una riga per prodotto in quella vasca, con la quantità di quella vasca */
 function opProdGruppi(l){ const mv=lavMov(l), ps=l.prodotti||[], G=[], idx={};
-  ps.forEach((p,i)=>{ const su=prodSu(l,p), pm=prodPartiMap(l,p), q=mv.length?(p.quando==='dopo'?'dopo':'prima'):'';
+  ps.forEach((p,i)=>{ const su=prodSu(l,p), pm0=prodPartiMap(l,p)||prodQuote(l,p), pm=pm0&&su.every(c=>pm0[c])?pm0:null, q=mv.length?(p.quando==='dopo'?'dopo':'prima'):'';
+    if(su.length>1&&!pm){ const k=q+'|'+su.join(','); if(!(k in idx)){ idx[k]=G.length; G.push({c:'',cs:su,q,righe:[]}); }
+      const perHL=p.dose!=null&&!/ in tutto$/.test(p.udm||''), tot=daAgg(p);
+      const qta=perHL?`${nf(p.dose,3)} ${udmLab(p.udm,p.pzN)} in ciascuna vasca`:tot?tot+' in tutto':'';
+      const nota=perHL?`Metti in ogni vasca la dose per gli hL che contiene${tot?` · in tutto circa ${tot}${p.volL?' su '+hL(p.volL):''}`:''}`:tot?`Da dividere tra ${elencoV(su)} in proporzione al vino in ciascuna`:'';
+      G[idx[k]].righe.push({i,c:'',key:i+'|*',p,qta,nota,multi:true}); return; }
     (su.length?su:['']).forEach(c=>{ const k=q+'|'+c; if(!(k in idx)){ idx[k]=G.length; G.push({c,q,righe:[]}); }
       let qta, nota='';
       if(su.length<=1) qta=daAgg(p)||'';
@@ -3244,11 +3262,11 @@ function opDettaglio(app,l,op,head,bindHead){
     ${l.tipo==='Colmatura'?`<h3 class="op-h">Colmatura${cm('colm')}</h3><div class="box" style="background:var(--surface-2)">${l.colm&&l.colm.da?`Prendi il vino dalla <b>${esc(vnome(l.colm.da))}</b>${(st[l.colm.da]||{}).vino?' ('+esc(vName(st[l.colm.da].vino))+')':''}${l.colm.L?` · circa <b>${nf(l.colm.L,0)} L</b> in tutto`:''}.`:'Colma i contenitori qui sotto.'} Quando segni «Fatto» puoi scrivere i litri usati.</div>`:''}
     ${imbRighe(l).length?`<h3 class="op-h">Da imbottigliare${cm('imb')}</h3>${imbRighe(l).map(i=>`<div class="box" style="background:var(--surface-2);margin-bottom:6px"><b>${esc(imbTxtR(i,st))}</b>${ilDi(l,i).length?`<div class="small" style="margin-top:4px"><b>In linea:</b> ${esc(ilElenco(ilDi(l,i)))}</div>`:''}</div>`).join('')}`:''}
     ${l.arr?`<h3 class="op-h">Vino in arrivo${cm('arr')}</h3><div class="box" style="background:var(--surface-2)">${arrHTML(l,true)}</div>${mv.filter(m=>isCode(m.a)).map(m=>m.a).filter((c,i,a)=>a.indexOf(c)===i).map(c=>{ const s=st[c]||{}; return s.vino&&s.L>1e-6?`<div class="small" style="color:var(--warn)">${esc(vlab(c))} contiene già ${esc(vName(s.vino))} (${hL(s.L)}): il vino in arrivo si unisce.</div>`:''; }).join('')}`:''}
-    ${mv.length&&!l.arr?`<h3 class="op-h">Movimenti${cm('mov')}</h3>${opMovHTML(mv,st)}${movNote(mv).filter(x=>!/si divide in/.test(x)).map(x=>`<div class="small">${x}</div>`).join('')}`:''}
+    ${mv.length&&!l.arr?`<h3 class="op-h">Movimenti${cm('mov')}</h3>${mv.some(movLibera)?`<p class="small" style="margin:0 0 6px">${mv.every(movLibera)?'Quantità non indicate':'Dove non c\'è la quantità'}: travasa quanto serve e scrivi gli hL quando segni «Fatto».</p>`:''}${opMovHTML(mv,st)}${movNote(mv).filter(x=>!/si divide in/.test(x)).map(x=>`<div class="small">${x}</div>`).join('')}`:''}
     ${cs.length&&!imbRighe(l).length?`<h3 class="op-h">Contenitori${cm('vasche')} ${cs.length>1?'<span class="muted small">'+cs.length+'</span>':''}</h3>${cs.length>8?`<p class="small">${esc(elencoV(cs))}</p><details><summary class="small">elenco completo</summary><ul class="op-list">${cs.map(contTxt).join('')}</ul></details>`:`<ul class="op-list">${cs.map(contTxt).join('')}</ul>`}`:''}
-    ${ps.length?`<h3 class="op-h">${imbRighe(l).length?'Prodotti in linea':'Prodotti'}${cm('prod')} ${l.stato==='dafare'?'<span class="muted small">spunta ogni prodotto quando l\'hai aggiunto</span>':''}</h3>${G.map(g=>`<div class="op-vg">${g.c?`<b class="op-vc">${esc(vkind(g.c).toLowerCase())} ${esc(vlabS(g.c))}</b>`:'<b>Contenitore non indicato</b>'}${g.q?`<span class="op-qd" style="flex-basis:auto">${g.q==='dopo'?'dopo il travaso, nel vino arrivato':'prima del travaso, nel vino che parte'}</span>`:''}</div>
+    ${ps.length?`<h3 class="op-h">${imbRighe(l).length?'Prodotti in linea':'Prodotti'}${cm('prod')} ${l.stato==='dafare'?'<span class="muted small">spunta ogni prodotto quando l\'hai aggiunto</span>':''}</h3>${G.map(g=>`<div class="op-vg">${g.cs?`<b class="op-vc">${esc(elencoV(g.cs))}</b>`:g.c?`<b class="op-vc">${esc(vkind(g.c).toLowerCase())} ${esc(vlabS(g.c))}</b>`:'<b>Contenitore non indicato</b>'}${g.q?`<span class="op-qd" style="flex-basis:auto">${g.q==='dopo'?'dopo il travaso, nel vino arrivato':'prima del travaso, nel vino che parte'}</span>`:''}</div>
       <ul class="op-list${l.stato==='dafare'?' op-chk':''}">${g.righe.map(x=>{ const p=x.p, dose=p.dose!=null&&!/ in tutto$/.test(p.udm||'')?`dose ${nf(p.dose,3)} ${esc(udmLab(p.udm,p.pzN))}`:'';
-        return `<li>${l.stato==='dafare'?`<label class="op-ck"><input type="checkbox" data-pk="${esc(x.key)}" ${spunte.has(x.key)?'checked':''} aria-label="Aggiunto ${esc(p.prodotto)}${g.c?' in '+esc(vlab(g.c)):''}"><span>`:''}<b>${esc(p.prodotto)}</b><br>${x.qta?`<span class="op-pq">${esc(x.qta)}</span>`:x.nota?`<span>${esc(x.nota)}</span>`:`<span class="muted">${dose?'da calcolare: '+dose+(p.quando==='dopo'&&mv.length?' sul vino arrivato':''):'quantità da definire'}</span>`}${dose&&x.qta?` <span class="small muted">· ${dose}</span>`:''}${p.note?`<br><span class="small muted">${esc(p.note)}</span>`:''}${l.stato==='dafare'?'</span></label>':''}</li>`; }).join('')}</ul>`).join('')}`:''}
+        return `<li>${l.stato==='dafare'?`<label class="op-ck"><input type="checkbox" data-pk="${esc(x.key)}" ${spunte.has(x.key)?'checked':''} aria-label="Aggiunto ${esc(p.prodotto)}${g.c?' in '+esc(vlab(g.c)):''}"><span>`:''}<b>${esc(p.prodotto)}</b><br>${x.qta?`<span class="op-pq">${esc(x.qta)}</span>${x.nota?`<br><span class="small">${esc(x.nota)}</span>`:''}`:x.nota?`<span>${esc(x.nota)}</span>`:`<span class="muted">${dose?'da calcolare: '+dose+(p.quando==='dopo'&&mv.length?' sul vino arrivato':''):'quantità da definire'}</span>`}${dose&&x.qta&&!x.multi?` <span class="small muted">· ${dose}</span>`:''}${p.note?`<br><span class="small muted">${esc(p.note)}</span>`:''}${l.stato==='dafare'?'</span></label>':''}</li>`; }).join('')}</ul>`).join('')}`:''}
     ${l.stato==='dafare'?`<div class="op-act"><button type="button" class="btn" id="op-no">Non fatto</button><button type="button" class="btn pri" id="op-ok">Fatto</button></div>`
       :`<div class="box small">${l.stato==='eseguito'?'Hai segnato questo lavoro come <b>fatto</b>: ora lo controlla il responsabile.':l.stato==='noneseguito'?'Hai segnato questo lavoro come <b>non fatto</b>: il responsabile deciderà come procedere.':esc(LSTATI[l.stato])}</div>`}</div>`;
   bindHead(); $('#op-back',app).onclick=()=>{ UI.opSel=null; viewOperatore(app); };
