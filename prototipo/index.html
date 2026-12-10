@@ -1053,6 +1053,9 @@ function replay(events, stop){
       if(ev.prodotto&&st[ev.vasca]){ const d=st[ev.vasca]; if(!d.vinif) d.vinif={inizio:ev.data,ev:ev.id}; if(ev.prodotto==='mostoferm'&&!d.ferm) d.ferm={inizio:ev.data,ev:ev.id}; }
     } else if(ev.tipo==='lavorazione'){
       (ev.chiudeLav||[]).forEach(c=>closeImps(c,ev.id));
+      /* le fecce separate entrano nel loro contenitore dopo tutti i travasi della registrazione:
+         se quel contenitore viene anche svuotato o travasato nella stessa registrazione, prima esce il suo vino e poi arrivano le fecce */
+      const fq=[];
       (ev.tratte||[]).forEach((t,i)=>{
         const s = st[t.da]; const vs = s.vino; const srcPr = s.pronto; const srcF = s.ferm, srcVi = s.vinif;
         const srcN = s.node || mkNode({leaf:true,data:ev.data,ev:ev.id,vasca:t.da,vino:vs,Ltot:0,descr:'Origine non registrata'});
@@ -1071,11 +1074,12 @@ function replay(events, stop){
         if(vid && srcF && st[t.a] && !st[t.a].ferm) st[t.a].ferm=srcF;
         if(vid && srcVi && st[t.a] && !st[t.a].vinif) st[t.a].vinif=srcVi;
         touches.push({i:curI,ev:ev.id,vasca:t.da,kind:'out',a:t.a,L:t.L,destNode:st[t.a].node,svuota:!!t.svuota});
-        if(t.diffTipo==='recupero' && t.feccDest && VMAP[t.feccDest] && fecceL>0){
-          const fv=t.fecceVino||vs; pushAp(fv,{data:ev.data,ev:ev.id,da:vs,L:fecceL,tipo:'fecce',vasca:t.feccDest}); arrive(ev,'f',t.feccDest,fv,fecceL,srcN); touches.push({i:curI,ev:ev.id,vasca:t.da,kind:'out',a:t.feccDest,L:fecceL,fecce:true,destNode:st[t.feccDest].node}); }
-        if(t.svuota) (t._parti||[]).forEach(x=>{ if(x.tipo==='recupero'&&VMAP[x.feccDest]&&x.L>0){ const fv=x.fecceVino||t.fecceVino||vs; pushAp(fv,{data:ev.data,ev:ev.id,da:vs,L:x.L,tipo:'fecce',vasca:x.feccDest}); arrive(ev,'f',x.feccDest,fv,x.L,srcN); touches.push({i:curI,ev:ev.id,vasca:t.da,kind:'out',a:x.feccDest,L:x.L,fecce:true,destNode:st[x.feccDest].node}); } });
+        if(t.diffTipo==='recupero' && t.feccDest && VMAP[t.feccDest] && fecceL>0) fq.push(()=>{
+          const fv=t.fecceVino||vs; pushAp(fv,{data:ev.data,ev:ev.id,da:vs,L:fecceL,tipo:'fecce',vasca:t.feccDest}); arrive(ev,'f',t.feccDest,fv,fecceL,srcN); touches.push({i:curI,ev:ev.id,vasca:t.da,kind:'out',a:t.feccDest,L:fecceL,fecce:true,destNode:st[t.feccDest].node}); });
+        if(t.svuota){ const pp=t._parti||[]; fq.push(()=>pp.forEach(x=>{ if(x.tipo==='recupero'&&VMAP[x.feccDest]&&x.L>0){ const fv=x.fecceVino||t.fecceVino||vs; pushAp(fv,{data:ev.data,ev:ev.id,da:vs,L:x.L,tipo:'fecce',vasca:x.feccDest}); arrive(ev,'f',x.feccDest,fv,x.L,srcN); touches.push({i:curI,ev:ev.id,vasca:t.da,kind:'out',a:x.feccDest,L:x.L,fecce:true,destNode:st[x.feccDest].node}); } })); }
         delete t._parti;
       });
+      fq.forEach(f=>f());
       const perdOf={};
       (ev.perdite||[]).forEach((p,k)=>{ const s=st[p.vasca]; if(!s||!s.vino) return; const vs=s.vino, srcN=s.node;
         let L=p.volDopo!=null?s.L-p.volDopo:(+p.L||0); L=Math.max(0,Math.min(L,s.L)); diffCalc[ev.id+'_p'+k]={calc:L}; if(!(L>1e-6)) return;
