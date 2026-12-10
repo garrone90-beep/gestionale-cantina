@@ -1046,7 +1046,7 @@ function replay(events, stop){
   }
   for(const ev of evs){
     if(stop && !before(ev,stop)) break;
-    curI++; idxDate[curI]=ev.data;
+    curI++; idxDate[curI]=ev.data; const vuotateEv=new Set();
     if(ev.tipo==='carico'){
       if(!ev.apertura) pushAp(ev.vino,{data:ev.data,ev:ev.id,descr:ev.provenienza||'Entrata',L:ev.L,tipo:'entrata',vasca:ev.vasca});
       arrive(ev,null,ev.vasca,ev.vino,ev.L,mkNode({leaf:true,data:ev.data,ev:ev.id,vasca:ev.vasca,vino:ev.vino,Ltot:ev.L,descr:entryDescr(ev),note:ev.note||'',grp:ev.gruppo||null}));
@@ -1066,7 +1066,7 @@ function replay(events, stop){
           const pc=partiCalc(calc,cls,t.parti); diffCalc[ev.id+'_'+i]={calc,cls,resto:pc.resto,parti:pc.parti}; t._parti=pc.parti; }
         s.L -= out;
         if(s.L < -1e-6){ ecc[ev.id+'_'+i]={vasca:t.da,L:-s.L}; s.L=0; }
-        if(Math.abs(s.L)<1e-6){ s.L=0; s.vino=null; s.node=null; s.pronto=false; setImps(s,[]); s.ferm=null; s.vinif=null; }
+        if(Math.abs(s.L)<1e-6){ s.L=0; s.vino=null; s.node=null; s.pronto=false; setImps(s,[]); s.ferm=null; s.vinif=null; vuotateEv.add(t.da); }
         const vid = t.nuovoVino || vs;
         if(t.nuovoVino && vs) pushAp(t.nuovoVino,{data:ev.data,ev:ev.id,da:vs,L:t.L,tipo:'origine',vasca:t.da});
         addVin(ev.id,vs);
@@ -1159,10 +1159,14 @@ function replay(events, stop){
       (misure[ev.vasca]=misure[ev.vasca]||[]).push(m); touches.push({i:curI,ev:ev.id,vasca:ev.vasca,kind:'mis',L:ev.L,teorico:m.teorico,scelta:ev.scelta});
       if(ev.scelta==='accetta'){ s.L=ev.L; if(Math.abs(s.L)<1e-6){s.L=0;s.vino=null;s.node=null;s.pronto=false;setImps(s,[]);} }
     }
+    /* una vasca svuotata: le sue misure riguardano il contenuto di prima */
+    for(const c in misure){ const a=misure[c], u=a[a.length-1]; if(u&&!u.prima&&(!(st[c]&&st[c].vino)||vuotateEv.has(c))&&u.ev!==ev.id) a.forEach(m=>m.prima=true); }
   }
   return {st,apporti,evVini,misure,conflitti,anomalie,diffCalc,ecc,nodes,touches,nI:curI,imb,idxDate,manChiuse,uve};
 }
 let R, RA;
+/* ultima misura del contenuto attuale (non quelle fatte prima che la vasca venisse svuotata) */
+const ultMis=c=>{ const ms=(R.misure||{})[c]||[], m=ms[ms.length-1]; return m&&!m.prima?m:null; };
 function entryDescr(ev){ const pv=(ev.provenienza||'').trim(), ct=ev.conto?'conto lavorazione '+ev.conto:'';
   if(ev.apertura) return ['Giacenza di apertura',pv&&pv.toLowerCase()!=='giacenza di apertura'?'provenienza: '+pv:'',ct].filter(Boolean).join(' · ');
   const t=[(ev.prodotto||ev.voce)?voceTxt(ev):'',pv,ct].filter(Boolean).join(' · ')||'Entrata'; return t.charAt(0).toUpperCase()+t.slice(1); }
@@ -1414,6 +1418,12 @@ function stimaHTML(code){
     if(en!==s0.node){ const S1=stimaTaglio(en); if(S1&&S1.direct&&S1.stima.fonti.every(f=>f.tipo==='misurata'&&f.n.id===en)) return ''; } }
   if(!keys.length) return `<div class="box small" style="background:var(--surface-2)">Nessuna analisi dei componenti di questo vino: non posso stimare i parametri del taglio.</div>`;
   const fonti=fontiUniche(S0.stima.fonti);
+  /* un solo vino d'origine (travaso, filtrazione…): non è una stima, sono i numeri della sua ultima analisi */
+  if(fonti.length===1&&keys.every(k=>S0.stima.cov[k]>=0.999)){ const f=fonti[0];
+    return `<div class="box" style="color:var(--ink);background:var(--surface-2)"><div class="spread"><b>Ultima analisi del vino d'origine</b><button class="btn sm" id="st-save">Copia come analisi di questa vasca</button></div>
+   <p class="small" style="margin:6px 0">Questo vino viene tutto da ${esc(vlab(f.vasca))}: ${fonteTxt(f).replace(/ \(100%\)\s*$/,'')}. Sono i suoi valori di allora, prima del passaggio in questa vasca: un'analisi nuova potrebbe dare valori diversi.</p>
+   <div class="tbl-wrap"><table><thead><tr><th>Parametro</th><th class="r">Valore</th></tr></thead><tbody>
+   ${keys.map(k=>`<tr><td>${esc(k)}</td><td class="r"><b>${nf(vals[k],2)}</b></td></tr>`).join('')}</tbody></table></div></div>`; }
   return `<div class="box warn" style="color:var(--ink)"><div class="spread"><b>Analisi stimata del taglio</b><button class="btn sm pri" id="st-save">Salva come analisi stimata</button></div>
    <p class="small" style="margin:6px 0">Media ponderata sui volumi delle ultime analisi dei componenti${S0.direct?' (l’ultima analisi misurata è precedente all’ultimo taglio)':''}. pH e SO₂ non si sommano in modo lineare: per questi parametri è solo indicativa.</p>
    <div class="tbl-wrap"><table><thead><tr><th>Parametro</th><th class="r">Stima</th><th class="r">Copertura</th></tr></thead><tbody>
@@ -1580,7 +1590,7 @@ function vascaPanel(code){
     <div class="actions"><button class="btn pri" data-act="carico">Entrata vino</button></div></div>`;
   if(!code) return `<div class="panel side"><h3>Seleziona una vasca</h3><p class="muted small">Tocca una vasca sulla pianta per vedere contenuto, misure e operazioni. Il riempimento colorato è proporzionale alla capacità nominale; il bordo colorato indica un volume oltre la nominale (consentito).</p>
     <div class="actions"><button class="btn pri" data-act="lav">Nuova lavorazione</button><button class="btn" data-act="carico">Entrata vino</button><button class="btn" data-act="colm">Colmatura</button></div></div>`;
-  const v = VMAP[code], s = R.st[code], ms = R.misure[code]||[], last = ms[ms.length-1];
+  const v = VMAP[code], s = R.st[code], ms = R.misure[code]||[], last = ultMis(code);
   const pct = Math.min(100,s.L/(v.cap*100)*100), vi=vino(s.vino);
   const evs = attivi(S.eventi).filter(e=>!e.storico && e.data<=asOf() && (e.vasca===code || (e.tratte||[]).some(t=>t.da===code||t.a===code) || (e.vasche||[]).includes(code) || (e.dest||[]).some(d=>d.vasca===code))).sort((a,b)=>before(a,b)?1:-1).slice(0,5);
   return `<div class="panel side">
@@ -1710,7 +1720,7 @@ function viewVasche(app){
   <div class="panel">
     <div class="spread" style="margin-bottom:10px;flex-wrap:wrap;gap:8px"><h2 style="margin:0">${(c=>c.charAt(0).toUpperCase()+c.slice(1))(contNome(DEP))} occupate · ${esc(depN)}</h2><button class="btn sm" id="occ-den" aria-pressed="${denMostra()}">${denMostra()?'▾ Nascondi denominazione':'▸ Mostra denominazione'}</button></div>
     <div class="tbl-wrap"><table><thead><tr><th>Vasca</th><th>Vino</th><th>Stato</th><th class="r">Volume</th><th class="r">Nominale</th><th>Ultima misura</th></tr></thead><tbody>
-    ${(()=>{ const rowV=v=>{const s=R.st[v.code],ms=R.misure[v.code]||[],l=ms[ms.length-1];return `<tr><td><button class="btn sm ghost" data-pick="${esc(v.code)}">${esc(v.label)}</button></td><td>${tipoDot(s.vino)} <a href="#vino-${s.vino}">${esc(vName(s.vino))}</a>${denRiga(s.vino)}</td><td>${s.pronto?'<span class="chip pronto">Vino pronto</span>':''}${s.imp?` <span class="chip ${impScaduta(s.imp)?'scad':'warn'}">${esc(s.imp.lav)} ${impScaduta(s.imp)?'· da chiudere':'fino al '+fd(s.imp.scad).slice(0,5)}</span>`:''}</td><td class="r">${hL(s.L)}</td><td class="r">${nf(v.cap)} hL${s.L>v.cap*100?' <span class="chip acc">oltre</span>':''}</td><td>${l?fd(l.data)+' · '+hL(l.L):'<span class="muted">—</span>'}</td></tr>`};
+    ${(()=>{ const rowV=v=>{const s=R.st[v.code],l=ultMis(v.code);return `<tr><td><button class="btn sm ghost" data-pick="${esc(v.code)}">${esc(v.label)}</button></td><td>${tipoDot(s.vino)} <a href="#vino-${s.vino}">${esc(vName(s.vino))}</a>${denRiga(s.vino)}</td><td>${s.pronto?'<span class="chip pronto">Vino pronto</span>':''}${s.imp?` <span class="chip ${impScaduta(s.imp)?'scad':'warn'}">${esc(s.imp.lav)} ${impScaduta(s.imp)?'· da chiudere':'fino al '+fd(s.imp.scad).slice(0,5)}</span>`:''}</td><td class="r">${hL(s.L)}</td><td class="r">${nf(v.cap)} hL${s.L>v.cap*100?' <span class="chip acc">oltre</span>':''}</td><td>${l?fd(l.data)+' · '+hL(l.L):'<span class="muted">—</span>'}</td></tr>`};
       const GRt=gruppiPianta(DEP).map(g=>({g,o:g.vs.filter(v=>R.st[v.code].vino)})).filter(x=>x.o.length); const inG=new Set(GRt.flatMap(x=>x.g.vs.map(v=>v.code))); UI.grpOpen=UI.grpOpen||{};
       const rows=[...occ.filter(v=>!inG.has(v.code)).map(rowV),...GRt.map(({g,o})=>{ const open=!!UI.grpOpen[g.id]; const L=o.reduce((a,v)=>a+R.st[v.code].L,0), cap=o.reduce((a,v)=>a+v.cap,0);
         const pr=o.filter(v=>R.st[v.code].pronto).length, imp=o.filter(v=>(R.st[v.code].imps||[]).length).length, sc=o.filter(v=>R.st[v.code].imp&&impScaduta(R.st[v.code].imp)).length;
@@ -5491,7 +5501,7 @@ function viewVino(app,id){
     const multi=VS.cs.length>1, tutti=t.vs.length&&VS.cs.length===t.vs.length;
     const bt=(a,c,lab,cl)=>`<button class="btn sm${cl?' '+cl:''}" data-act="${a}" data-v="${esc(c)}" ${multi?'disabled title="Con più vasche selezionate usa «Nuova lavorazione» qui sopra"':''}>${lab}</button>`;
     tc.innerHTML=`${t.vs.length>1?`<div class="vsel-bar${VS.cs.length?' on':''}" role="region" aria-label="Vasche selezionate">${VS.cs.length?`<b>${VS.cs.length} vasch${VS.cs.length===1?'a':'e'} selezionat${VS.cs.length===1?'a':'e'}</b> · ${hL(VS.cs.reduce((s,c)=>s+R.st[c].L,0))} <button class="btn sm pri" id="vs-lav">Nuova lavorazione</button>${isAtto(v.categoria)?'<button class="btn sm" id="vs-cert">Certifica '+esc(certCat(v.categoria))+'</button>':''}<button class="btn sm ghost" id="vs-none">Deseleziona</button>`:'<span class="muted small">Spunta più vasche per fare una lavorazione su tutte insieme.</span>'}</div>`:''}
-    <div class="tbl-wrap"><table class="vtab"><thead><tr>${t.vs.length>1?`<th style="width:34px"><input type="checkbox" id="vs-all" aria-label="Seleziona tutte le vasche" ${tutti?'checked':''}></th>`:''}<th>Vasca</th><th class="r">Volume</th><th class="r">Nominale</th><th>Ultima misura</th><th></th></tr></thead><tbody>${t.vs.map(c=>{const ms=R.misure[c]||[],l=ms[ms.length-1];return `<tr class="${VS.cs.includes(c)?'vsel':''}">${t.vs.length>1?`<td><input type="checkbox" data-vsc="${esc(c)}" aria-label="Seleziona ${esc(vlab(c))}" ${VS.cs.includes(c)?'checked':''}></td>`:''}<td><b>${esc(vlab(c))}</b></td><td class="r" data-l="Volume">${hL(R.st[c].L)}</td><td class="r" data-l="Nominale">${nf(VMAP[c].cap)} hL</td><td data-l="Ultima misura">${l?fd(l.data)+' · '+hL(l.L):'—'}</td><td class="r"><span class="vacts">${bt('lavsu',c,'Nuova lavorazione','pri')}${bt('travaso',c,'Travaso')}${bt('imb',c,'Imbottiglia')}${bt('scheda',c,'Scheda vasca')}${bt('cartello',c,'Cartello')}${isAtto(v.categoria)?`<button class="btn sm" data-cert="${esc(c)}" ${multi?'disabled title="Con più vasche selezionate usa il pulsante «Certifica» qui sopra"':''}>Certifica ${esc(certCat(v.categoria))}</button>`:''}</span></td></tr>`;}).join('')}</tbody></table></div>`;
+    <div class="tbl-wrap"><table class="vtab"><thead><tr>${t.vs.length>1?`<th style="width:34px"><input type="checkbox" id="vs-all" aria-label="Seleziona tutte le vasche" ${tutti?'checked':''}></th>`:''}<th>Vasca</th><th class="r">Volume</th><th class="r">Nominale</th><th>Ultima misura</th><th></th></tr></thead><tbody>${t.vs.map(c=>{const l=ultMis(c);return `<tr class="${VS.cs.includes(c)?'vsel':''}">${t.vs.length>1?`<td><input type="checkbox" data-vsc="${esc(c)}" aria-label="Seleziona ${esc(vlab(c))}" ${VS.cs.includes(c)?'checked':''}></td>`:''}<td><b>${esc(vlab(c))}</b></td><td class="r" data-l="Volume">${hL(R.st[c].L)}</td><td class="r" data-l="Nominale">${nf(VMAP[c].cap)} hL</td><td data-l="Ultima misura">${l?fd(l.data)+' · '+hL(l.L):'—'}</td><td class="r"><span class="vacts">${bt('lavsu',c,'Nuova lavorazione','pri')}${bt('travaso',c,'Travaso')}${bt('imb',c,'Imbottiglia')}${bt('scheda',c,'Scheda vasca')}${bt('cartello',c,'Cartello')}${isAtto(v.categoria)?`<button class="btn sm" data-cert="${esc(c)}" ${multi?'disabled title="Con più vasche selezionate usa il pulsante «Certifica» qui sopra"':''}>Certifica ${esc(certCat(v.categoria))}</button>`:''}</span></td></tr>`;}).join('')}</tbody></table></div>`;
     const ridisegna=()=>viewVino(app,id);
     $$('[data-vsc]',tc).forEach(x=>x.onchange=()=>{ const c=x.dataset.vsc; VS.cs=x.checked?[...new Set([...VS.cs,c])]:VS.cs.filter(z=>z!==c); ridisegna(); });
     { const a=$('#vs-all',tc); if(a) a.onchange=()=>{ VS.cs=a.checked?[...t.vs]:[]; ridisegna(); }; }
@@ -6051,7 +6061,7 @@ function invFiltra(rows,F){ const q=(F.q||'').toLowerCase().trim(); const ultima
   const by={loc:(a,b)=>natCmp(locNome(a.v.dep),locNome(b.v.dep))||natCmp(a.v.label,b.v.label),vino:(a,b)=>(a.s.vino?vName(a.s.vino):'~').localeCompare(b.s.vino?vName(b.s.vino):'~')||natCmp(a.v.label,b.v.label),vol:(a,b)=>b.s.L-a.s.L}[F.ord];
   if(by) out.sort(by); return out; }
 function viewInventario(app){
-  const tutteRows=VASCHE.filter(v=>R.st[v.code].vino||((R.misure[v.code]||[]).slice(-1)[0]||{}).scelta==='segnala'||(UI.vfInv&&UI.vfInv.stato==='vuota')).map(v=>{const s=R.st[v.code],ms=R.misure[v.code]||[],l=ms[ms.length-1];return {v,s,l}});
+  const tutteRows=VASCHE.filter(v=>R.st[v.code].vino||((R.misure[v.code]||[]).slice(-1)[0]||{}).scelta==='segnala'||(UI.vfInv&&UI.vfInv.stato==='vuota')).map(v=>{const s=R.st[v.code],l=ultMis(v.code);return {v,s,l}});
   UI.vfInv=UI.vfInv||{}; const FI=UI.vfInv, nF=vfAttivi(FI); const rows=nF?invFiltra(tutteRows,FI):(FI.ord?invFiltra(tutteRows,FI):tutteRows);
   const quotaConto=c=>{ if(!FI.conto) return ''; const f=(contoVasca(c).find(([ct])=>ct===FI.conto)||[])[1]||0; return f<0.999?` <span class="small muted">di cui ${nf(f*100,0)}% ${FI.conto===NOSTRO?esc(nostroLab()):'conto '+esc(FI.conto)}</span>`:''; };
   const aperte=rows.filter(r=>r.l&&r.l.scelta==='segnala');
